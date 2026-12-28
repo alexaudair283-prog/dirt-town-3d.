@@ -1,0 +1,2688 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Dirt Town 3D - Canteiro Expandido v4.5 (Babylon.js)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.babylonjs.com/babylon.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Russo+One&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      user-select: none;
+      touch-action: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', sans-serif;
+      background: #1a1410;
+    }
+
+    #renderCanvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      outline: none;
+    }
+
+    .hud-title {
+      font-family: 'Russo One', sans-serif;
+      letter-spacing: 0.4px;
+    }
+
+    .hud-pill {
+      background: rgba(24, 20, 18, 0.86);
+      border: 1.5px solid rgba(245, 158, 11, 0.58);
+      backdrop-filter: blur(8px);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.42);
+    }
+
+    .control-btn {
+      background: linear-gradient(145deg, rgba(41, 37, 36, 0.88), rgba(20, 17, 15, 0.94));
+      border: 2px solid rgba(251, 191, 36, 0.55);
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(8px);
+      transition: transform 0.08s ease, background 0.1s ease, border-color 0.1s ease;
+    }
+
+    .control-btn:active,
+    .control-btn.active {
+      transform: scale(0.92);
+      background: linear-gradient(145deg, #f59e0b, #d97706);
+      border-color: #fef3c7;
+      color: #1c1917;
+    }
+
+    .blade-btn {
+      background: linear-gradient(145deg, rgba(245, 158, 11, 0.94), rgba(180, 83, 9, 0.96));
+      border: 2px solid rgba(254, 243, 199, 0.85);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45), inset 0 2px 0 rgba(255, 255, 255, 0.3);
+      transition: transform 0.08s ease, filter 0.1s ease;
+    }
+
+    .blade-btn:active,
+    .blade-btn.active {
+      transform: scale(0.92);
+      filter: brightness(1.14);
+    }
+
+    .action-emerald {
+      background: linear-gradient(145deg, rgba(16, 185, 129, 0.92), rgba(5, 150, 105, 0.96));
+      border: 2px solid rgba(209, 250, 229, 0.85);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.42);
+      transition: transform 0.08s ease, filter 0.1s ease;
+    }
+
+    .action-emerald:active,
+    .action-emerald.active {
+      transform: scale(0.92);
+      filter: brightness(1.16);
+    }
+
+    @keyframes floatUp {
+      0% { opacity: 0; transform: translate(-50%, 8px) scale(0.85); }
+      20% { opacity: 1; transform: translate(-50%, -14px) scale(1.1); }
+      80% { opacity: 1; transform: translate(-50%, -44px) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -68px) scale(0.9); }
+    }
+
+    .cash-popup {
+      animation: floatUp 1.15s ease-out forwards;
+      pointer-events: none;
+    }
+
+    @media (orientation: portrait) and (max-width: 600px) {
+      .portrait-hint {
+        display: flex !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="renderCanvas"></canvas>
+
+  <!-- Aviso de orientação retrato -->
+  <div class="portrait-hint hidden fixed top-20 left-1/2 -translate-x-1/2 z-40 items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-500/95 text-stone-950 font-bold text-xs shadow-lg border border-amber-200 whitespace-nowrap">
+    <span>🔄 Gire o celular para a horizontal</span>
+  </div>
+
+  <!-- HUD Superior Compacto (deslocado à direita da borda esquerda para nunca sobrepor o botão X de visualizadores mobile) -->
+  <div class="fixed top-2 left-14 right-2 sm:top-2.5 sm:left-16 sm:right-2.5 z-20 flex items-start justify-between gap-2 pointer-events-none">
+    <div class="flex flex-wrap items-center gap-1.5 pointer-events-auto">
+      <div class="hud-pill rounded-xl px-2.5 py-1.5 flex items-center gap-1.5">
+        <span class="hud-title text-[11px] sm:text-xs text-amber-400 leading-none">DIRT TOWN</span>
+        <span class="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 leading-none">v4.5</span>
+      </div>
+
+      <div class="hud-pill rounded-xl px-2 py-1.5 flex items-center gap-1">
+        <span class="text-[11px]">💵</span>
+        <span id="hud-cash" class="hud-title text-[11px] sm:text-xs text-emerald-400 leading-none">R$ 0</span>
+      </div>
+
+      <div class="hud-pill rounded-xl px-2 py-1.5 hidden sm:flex items-center gap-1">
+        <span class="text-[11px]">🚜</span>
+        <span id="hud-bucket-top" class="hud-title text-[11px] text-sky-300 leading-none">0/3</span>
+      </div>
+
+      <div class="hud-pill rounded-xl px-2 py-1.5 hidden sm:flex items-center gap-1">
+        <span class="text-[11px]">⛽</span>
+        <span id="hud-fuel-top" class="hud-title text-[11px] text-amber-300 leading-none">100%</span>
+      </div>
+
+      <div id="hud-fuel-warn" class="hidden items-center gap-1 px-2 py-1 rounded-xl bg-rose-600/95 border border-rose-300 text-white text-[10px] font-extrabold animate-pulse">
+        <span>⛽</span>
+        <span id="hud-fuel-warn-pct">20%</span>
+      </div>
+    </div>
+
+    <div class="flex items-start gap-1.5 pointer-events-auto">
+      <div class="flex flex-wrap justify-end items-center gap-1 max-w-[200px] sm:max-w-none">
+        <button id="btn-status-menu" class="control-btn rounded-xl px-2 py-1.5 text-amber-200 text-[10px] sm:text-xs font-extrabold flex items-center gap-1 cursor-pointer" title="Status e Cargas">
+          <span>📊</span>
+          <span class="hidden md:inline">Status</span>
+        </button>
+        <button id="btn-shop" class="control-btn rounded-xl px-2 py-1.5 text-amber-300 text-[10px] sm:text-xs font-extrabold flex items-center gap-1 cursor-pointer" title="Oficina e Upgrades">
+          <span>🛠️</span>
+          <span class="hidden md:inline">Upgrades</span>
+        </button>
+        <button id="btn-tuning" class="control-btn rounded-xl px-2 py-1.5 text-sky-300 text-[10px] sm:text-xs font-extrabold flex items-center gap-1 cursor-pointer" title="Ajustes">
+          <span>🎛️</span>
+          <span class="hidden md:inline">Ajustes</span>
+        </button>
+        <button id="btn-time-toggle" class="control-btn rounded-xl px-2 py-1.5 text-yellow-200 text-[10px] sm:text-xs font-extrabold flex items-center gap-1 cursor-pointer" title="Alternar Dia / Entardecer / Noite">
+          <span id="time-icon">☀️</span>
+          <span id="time-label" class="hidden lg:inline">Dia</span>
+        </button>
+        <button id="btn-sound" class="control-btn rounded-xl px-2 py-1.5 text-amber-100 text-[10px] sm:text-xs font-extrabold cursor-pointer" title="Áudio">
+          <span id="sound-icon">🔊</span>
+        </button>
+        <button id="btn-cam-mode" class="control-btn rounded-xl px-2 py-1.5 text-amber-100 text-[10px] sm:text-xs font-extrabold flex items-center gap-1 cursor-pointer" title="Câmera 3ª Pessoa / Cabine">
+          <span id="cam-mode-icon">👁️</span>
+        </button>
+        <button id="btn-exit-vehicle" class="control-btn rounded-xl px-2 py-1.5 text-emerald-300 text-[10px] sm:text-xs font-extrabold flex items-center gap-1 cursor-pointer" title="Sair ou Entrar (F)">
+          <span id="exit-icon">🚶</span>
+          <span id="exit-label" class="hidden md:inline">Sair</span>
+        </button>
+      </div>
+
+      <div class="hud-pill rounded-xl p-1 shrink-0">
+        <canvas id="minimap" width="96" height="96" class="w-[58px] h-[58px] sm:w-[78px] sm:h-[78px] rounded-lg block"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Painel Retrátil de Status & Cargas -->
+  <div id="status-panel" class="hidden fixed top-16 left-4 sm:left-16 z-30 w-[calc(100vw-32px)] max-w-[320px] bg-stone-950/94 backdrop-blur-md border-2 border-amber-500/75 rounded-2xl p-3.5 shadow-2xl text-amber-50 pointer-events-auto">
+    <div class="flex items-center justify-between border-b border-stone-800 pb-2 mb-2.5">
+      <div class="flex items-center gap-2">
+        <span>📊</span>
+        <h2 class="hud-title text-sm text-amber-400">Status & Cargas</h2>
+      </div>
+      <button id="btn-close-status" class="control-btn w-7 h-7 rounded-lg text-amber-200 text-xs font-bold flex items-center justify-center cursor-pointer" aria-label="Fechar status">✕</button>
+    </div>
+
+    <div class="grid grid-cols-2 gap-2 text-xs">
+      <div class="bg-stone-900 border border-emerald-500/40 rounded-xl p-2">
+        <div class="text-[9px] uppercase text-emerald-200/80 font-bold">Dinheiro</div>
+        <div id="panel-cash" class="hud-title text-sm text-emerald-400">R$ 0</div>
+      </div>
+      <div class="bg-stone-900 border border-amber-500/40 rounded-xl p-2">
+        <div class="text-[9px] uppercase text-amber-200/80 font-bold">Entregues</div>
+        <div id="hud-loads" class="hud-title text-sm text-amber-300">0</div>
+      </div>
+      <div class="bg-stone-900 border border-sky-500/40 rounded-xl p-2">
+        <div class="text-[9px] uppercase text-sky-200/80 font-bold">Pá</div>
+        <div id="hud-bucket" class="hud-title text-sm text-sky-300">0/3</div>
+      </div>
+      <div class="bg-stone-900 border border-purple-500/40 rounded-xl p-2">
+        <div id="hud-contract-lbl" class="text-[9px] uppercase text-purple-200/80 font-bold">Contrato #1</div>
+        <div id="hud-contract" class="hud-title text-sm text-purple-300">0/8</div>
+      </div>
+      <div class="col-span-2 bg-stone-900 border border-amber-400/40 rounded-xl p-2">
+        <div class="flex justify-between text-[10px] uppercase font-bold text-amber-200 mb-1">
+          <span>⛽ Diesel</span>
+          <span id="hud-fuel-pct" class="text-emerald-300">100%</span>
+        </div>
+        <div class="w-full h-2 bg-stone-800 rounded-full overflow-hidden">
+          <div id="hud-fuel-bar" class="h-full bg-emerald-400 transition-all duration-150" style="width: 100%"></div>
+        </div>
+      </div>
+      <div class="bg-stone-900 border border-orange-500/40 rounded-xl p-2">
+        <div class="text-[9px] uppercase text-orange-200/80 font-bold">Obra</div>
+        <div id="hud-building" class="hud-title text-xs text-orange-300">Andar 0/6</div>
+      </div>
+      <div class="bg-stone-900 border border-stone-700 rounded-xl p-2">
+        <div class="text-[9px] uppercase text-stone-400 font-bold">Velocidade</div>
+        <div id="hud-speed" class="hud-title text-xs text-sky-300">0 km/h</div>
+      </div>
+      <div class="bg-stone-900 border border-stone-700 rounded-xl p-2">
+        <div class="text-[9px] uppercase text-stone-400 font-bold">Status da Pá</div>
+        <div id="hud-blade" class="text-[11px] font-extrabold text-amber-400">BAIXA</div>
+      </div>
+      <div class="bg-stone-900 border border-stone-700 rounded-xl p-2">
+        <div class="text-[9px] uppercase text-stone-400 font-bold">Caçamba</div>
+        <div id="hud-truck" class="text-[11px] font-extrabold text-orange-300">0/6</div>
+      </div>
+      <div class="col-span-2 flex justify-between text-[10px] font-mono text-stone-400 bg-stone-900/70 rounded-lg px-2 py-1">
+        <span>FPS: <strong id="diag-fps" class="text-emerald-300">60</strong></span>
+        <span>Alt: <strong id="diag-alt" class="text-sky-300">0.0m</strong></span>
+        <span>Solo: <strong id="diag-soil" class="text-amber-300">PLANO</strong></span>
+      </div>
+      <button id="btn-status-reset-terrain" class="col-span-2 control-btn py-1.5 rounded-xl font-bold text-amber-200 text-xs cursor-pointer">
+        🏔️ Resetar Terreno
+      </button>
+    </div>
+  </div>
+
+  <!-- Modal Oficina / Upgrades -->
+  <div id="shop-modal" class="hidden fixed inset-0 z-40 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-stone-900 border-2 border-amber-500/80 rounded-3xl max-w-md w-full p-5 shadow-2xl text-amber-50">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <h2 class="hud-title text-lg text-amber-400">Oficina Dirt Town</h2>
+          <p class="text-xs text-stone-400">Invista o lucro das entregas na sua máquina.</p>
+        </div>
+        <button id="btn-close-shop" class="control-btn w-9 h-9 rounded-xl text-amber-200 font-bold cursor-pointer">✕</button>
+      </div>
+
+      <div class="space-y-2.5 text-xs">
+        <div class="bg-stone-800 border border-stone-700 rounded-2xl p-3 flex items-center justify-between gap-2">
+          <div>
+            <div class="font-bold text-sm text-amber-200">Motor & Tração <span id="lvl-engine" class="text-amber-400">Nv.1</span></div>
+            <div class="text-stone-400">Mais velocidade e força nas subidas.</div>
+          </div>
+          <button id="buy-engine" class="blade-btn px-3 py-2 rounded-xl text-stone-950 font-extrabold cursor-pointer whitespace-nowrap">R$ 400</button>
+        </div>
+
+        <div class="bg-stone-800 border border-stone-700 rounded-2xl p-3 flex items-center justify-between gap-2">
+          <div>
+            <div class="font-bold text-sm text-amber-200">Capacidade da Pá <span id="lvl-bucket" class="text-amber-400">Nv.1</span></div>
+            <div class="text-stone-400">Carrega mais terra em cada viagem.</div>
+          </div>
+          <button id="buy-bucket" class="blade-btn px-3 py-2 rounded-xl text-stone-950 font-extrabold cursor-pointer whitespace-nowrap">R$ 500</button>
+        </div>
+
+        <div class="bg-stone-800 border border-stone-700 rounded-2xl p-3 flex items-center justify-between gap-2">
+          <div>
+            <div class="font-bold text-sm text-amber-200">Valor do Minério <span id="lvl-value" class="text-amber-400">Nv.1</span></div>
+            <div class="text-stone-400">+25% de ganho por carga entregue.</div>
+          </div>
+          <button id="buy-value" class="blade-btn px-3 py-2 rounded-xl text-stone-950 font-extrabold cursor-pointer whitespace-nowrap">R$ 600</button>
+        </div>
+      </div>
+
+      <div class="mt-4 pt-3 border-t border-stone-800 flex items-center justify-between text-xs text-stone-400">
+        <span>Saldo: <strong id="shop-cash" class="text-emerald-400">R$ 0</strong></span>
+        <button id="btn-wipe-save" class="text-rose-400 hover:text-rose-300 underline cursor-pointer">Limpar save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Ajustes -->
+  <div id="tuning-modal" class="hidden fixed inset-0 z-40 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-stone-900 border-2 border-sky-400/80 rounded-3xl max-w-md w-full p-5 shadow-2xl text-amber-50">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <h2 class="hud-title text-lg text-sky-300">Ajustes & Utilitários</h2>
+          <p class="text-xs text-stone-400">Configure câmera, direção e manutenção do terreno.</p>
+        </div>
+        <button id="btn-close-tuning" class="control-btn w-9 h-9 rounded-xl text-amber-200 font-bold cursor-pointer">✕</button>
+      </div>
+
+      <div class="space-y-3 text-xs">
+        <div class="bg-stone-800 border border-stone-700 rounded-2xl p-3">
+          <div class="font-bold text-amber-200 mb-2">Direção do Trator</div>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="mode-tank" class="control-btn py-2 rounded-xl font-bold cursor-pointer">Ágil / Esteira</button>
+            <button id="mode-ackermann" class="control-btn py-2 rounded-xl font-bold cursor-pointer">Eixo Dianteiro</button>
+          </div>
+        </div>
+
+        <div class="bg-stone-800 border border-stone-700 rounded-2xl p-3">
+          <div class="flex justify-between font-bold text-amber-200 mb-1">
+            <span>Horário do Dia</span>
+            <span id="lbl-time" class="text-sky-300">Dia</span>
+          </div>
+          <input id="slider-time" type="range" min="0" max="1" step="0.01" value="0.34" class="w-full accent-amber-400 cursor-pointer" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btn-cam-reset" class="control-btn py-2 rounded-xl font-bold text-sky-200 cursor-pointer">🎥 Resetar Câmera</button>
+          <button id="btn-reset-terrain" class="control-btn py-2 rounded-xl font-bold text-amber-200 cursor-pointer">🏔️ Resetar Terreno</button>
+          <button id="btn-refuel-cheat" class="control-btn py-2 rounded-xl font-bold text-emerald-300 cursor-pointer">⛽ Encher Diesel</button>
+          <button id="btn-rescue-loader" class="control-btn py-2 rounded-xl font-bold text-orange-300 cursor-pointer">↺ Resgatar Trator</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dica Contextual -->
+  <div id="prompt-badge" class="hidden fixed bottom-24 left-1/2 -translate-x-1/2 z-30 pointer-events-none bg-stone-950/90 border-2 border-emerald-400/80 text-emerald-200 px-3.5 py-1 rounded-full text-xs font-extrabold shadow-xl whitespace-nowrap">
+    [F] Entrar no trator
+  </div>
+
+  <div id="popup-container" class="fixed inset-0 z-30 pointer-events-none overflow-hidden"></div>
+  <div id="toast-msg" class="fixed bottom-32 left-1/2 -translate-x-1/2 z-30 opacity-0 transition-opacity duration-300 pointer-events-none bg-stone-900/95 border border-amber-400/80 text-amber-200 px-4 py-1.5 rounded-full text-xs font-bold shadow-xl whitespace-nowrap">
+    Pronto!
+  </div>
+
+  <!-- Controles Direcionais (Inferior Esquerdo) -->
+  <div class="fixed bottom-3 left-3 sm:bottom-4 sm:left-4 z-20 pointer-events-auto flex flex-col items-center gap-1.5">
+    <button id="btn-forward" class="control-btn rounded-2xl text-amber-200 text-xl font-bold flex items-center justify-center cursor-pointer" style="width:52px;height:52px" aria-label="Avançar">▲</button>
+    <div class="flex items-center gap-1.5">
+      <button id="btn-left" class="control-btn rounded-2xl text-amber-200 text-xl font-bold flex items-center justify-center cursor-pointer" style="width:52px;height:52px" aria-label="Esquerda">◀</button>
+      <button id="btn-backward" class="control-btn rounded-2xl text-amber-200 text-xl font-bold flex items-center justify-center cursor-pointer" style="width:52px;height:52px" aria-label="Ré">▼</button>
+      <button id="btn-right" class="control-btn rounded-2xl text-amber-200 text-xl font-bold flex items-center justify-center cursor-pointer" style="width:52px;height:52px" aria-label="Direita">▶</button>
+    </div>
+  </div>
+
+  <!-- Controles da Pá e Ações (Inferior Direito) -->
+  <div class="fixed bottom-3 right-3 sm:bottom-4 sm:right-4 z-20 pointer-events-auto flex flex-col items-end gap-1.5">
+    <div id="blade-controls-wrap" class="flex flex-col items-end gap-1.5">
+      <div class="flex items-center gap-1.5">
+        <button id="btn-horn" class="control-btn px-3 h-10 rounded-xl text-amber-200 font-extrabold text-[11px] flex items-center gap-1 cursor-pointer" aria-label="Buzina">
+          <span>📢</span><span>Buzina</span>
+        </button>
+        <button id="btn-level" class="control-btn px-3 h-10 rounded-xl text-sky-300 font-extrabold text-[11px] flex items-center gap-1 cursor-pointer" aria-label="Nivelar terreno">
+          <span>📐</span><span>Nivelar</span>
+        </button>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button id="btn-dump-dirt" class="action-emerald px-3.5 h-11 rounded-2xl text-stone-950 font-extrabold text-xs flex items-center gap-1 cursor-pointer" aria-label="Despejar terra">
+          <span>⛰️</span><span>Despejar</span>
+        </button>
+        <button id="btn-blade-up" class="blade-btn px-3 h-11 rounded-2xl text-stone-950 font-extrabold text-xs flex items-center gap-1 cursor-pointer" aria-label="Subir pá">
+          <span>⬆</span><span>Pá</span>
+        </button>
+        <button id="btn-blade-down" class="blade-btn px-3 h-11 rounded-2xl text-stone-950 font-extrabold text-xs flex items-center gap-1 cursor-pointer" aria-label="Baixar pá">
+          <span>⬇</span><span>Pá</span>
+        </button>
+      </div>
+    </div>
+
+    <div id="foot-controls-wrap" class="hidden items-center gap-1.5">
+      <button id="btn-sprint" class="control-btn px-4 h-12 rounded-2xl text-amber-200 font-extrabold text-xs flex items-center gap-1.5 cursor-pointer" aria-label="Correr">
+        <span>🏃</span><span>Correr</span>
+      </button>
+      <button id="btn-jump" class="blade-btn px-4 h-12 rounded-2xl text-stone-950 font-extrabold text-xs flex items-center gap-1.5 cursor-pointer" aria-label="Pular">
+        <span>⤒</span><span>Pular</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Fallback visual caso WebGL não carregue -->
+  <div id="webgl-error" class="hidden fixed inset-0 z-50 bg-stone-950 text-amber-100 flex items-center justify-center p-6 text-center">
+    <div class="max-w-sm bg-stone-900 border-2 border-rose-500 rounded-3xl p-5 space-y-3">
+      <div class="text-3xl">⚠️</div>
+      <h2 class="hud-title text-lg text-rose-400">Erro ao iniciar 3D</h2>
+      <p id="webgl-error-text" class="text-xs text-stone-300">Verifique se o navegador suporta WebGL e tente recarregar a página.</p>
+      <button onclick="location.reload()" class="blade-btn px-4 py-2 rounded-xl text-stone-950 font-extrabold text-xs cursor-pointer">Recarregar</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const SAVE_KEY = 'dirt_town_3d_save_v4_5_babylon';
+      const MAX_BUILDING_FLOORS = 6;
+
+      /* Mapa 1 km² (1000 x 1000 metros, grade 80x80) */
+      const MAP_SIZE = 1000;
+      const MAP_HALF = MAP_SIZE / 2;
+      const TERRAIN_SEGS = 80;
+      const MAX_ADJ_SLOPE_DIFF = 1.65;
+      const MAX_PITCH_RAD = 0.34;
+      const MAX_ROLL_RAD = 0.34;
+
+      const dropZoneBounds = { x: 18, z: 4, width: 14, depth: 16 };
+      const fuelStationPos = { x: 4, z: 24 };
+      const buildingPos = { x: 38, z: 16 };
+      const quarryCenter = { x: -38, z: 8 };
+
+      /* 8 Colinas Gaussianas amplas e subíveis longe do centro */
+      const gaussianHills = [
+        { x: -240, z: 170, sigma: 82, height: 18.0 },
+        { x: 260, z: 190, sigma: 88, height: 21.0 },
+        { x: -250, z: -210, sigma: 90, height: 22.0 },
+        { x: 270, z: -220, sigma: 85, height: 19.5 },
+        { x: 0, z: -310, sigma: 95, height: 16.5 },
+        { x: 0, z: 320, sigma: 92, height: 23.5 },
+        { x: -340, z: -15, sigma: 84, height: 17.0 },
+        { x: 350, z: 10, sigma: 80, height: 15.5 }
+      ];
+
+      /* 5 Zonas de lama */
+      const mudZones = [
+        { x: -165, z: 145, radius: 24 },
+        { x: 185, z: 165, radius: 26 },
+        { x: -190, z: -160, radius: 22 },
+        { x: 210, z: -175, radius: 24 },
+        { x: -135, z: -45, radius: 18 }
+      ];
+
+      let engine = null;
+      let scene = null;
+      let camera = null;
+      let hemiLight = null;
+      let dirLight = null;
+      let shadowGenerator = null;
+
+      let terrainMesh = null;
+      let terrainPositions = null;
+      let terrainNormals = null;
+      let terrainColors = null;
+      let terrainHeights = null;
+      let terrainBaseHeights = null;
+      let terrainDirty = false;
+      let terrainNormalTimer = 0;
+
+      let skyDomeMesh = null;
+      let sunMesh = null;
+      let cloudMeshes = [];
+
+      let loaderRoot = null;
+      let bladePivot = null;
+      let bucketCargo = null;
+      let driverMesh = null;
+      let wheelMeshes = [];
+      let frontWheelPivots = [];
+      let headLightL = null;
+      let headLightR = null;
+
+      let charRoot = null;
+      let charBody = null;
+      let charLegL = null;
+      let charLegR = null;
+      let charArmL = null;
+      let charArmR = null;
+
+      let truckRoot = null;
+      let truckCargo = null;
+      let buildingGroup = null;
+      let buildingFloors = [];
+      let buildingRoof = null;
+      let fuelRing = null;
+
+      let dirtPiles = [];
+      let particles = [];
+      let colliders = [];
+
+      let minimapCanvas = null;
+      let minimapCtx = null;
+
+      let isOnFoot = false;
+      let firstPersonCam = false;
+      let controlMode = 'tank';
+      let timeOfDay = 0.34;
+      let cash = 0;
+      let loadsDelivered = 0;
+      let fuel = 100;
+      const maxFuel = 100;
+      let refuelCooldown = 0;
+      let digAccum = 0;
+      let dumpAccum = 0;
+      let lastTime = 0;
+      let fpsAccum = 0;
+      let fpsFrames = 0;
+      let currentFps = 60;
+      let steerAngle = 0;
+      let terrainPitch = 0;
+      let terrainRoll = 0;
+
+      const upgrades = { engine: 1, bucket: 1, value: 1 };
+      const contractState = { target: 8, progress: 0, reward: 1200, tier: 1 };
+
+      const vehicleState = {
+        x: -10,
+        y: 0,
+        z: 6,
+        rotationY: Math.PI / 2,
+        speed: 0,
+        baseMaxSpeed: 16,
+        turnSpeed: 2.15,
+        bladeAngle: 0.12,
+        bladeTarget: 0.12,
+        bucketLoad: 0
+      };
+
+      const charState = {
+        x: -10,
+        y: 0,
+        z: 6,
+        vx: 0,
+        vy: 0,
+        vz: 0,
+        rotationY: Math.PI / 2,
+        speed: 0,
+        walkPhase: 0,
+        idlePhase: 0,
+        grounded: true
+      };
+
+      const truckState = {
+        state: 'arriving',
+        x: 44,
+        z: 2,
+        rotationY: -Math.PI / 2,
+        load: 0,
+        maxLoad: 6,
+        timer: 0
+      };
+
+      const camState = {
+        yaw: -Math.PI / 2,
+        pitch: 0.42,
+        distance: 21,
+        minDistance: 9,
+        maxDistance: 54,
+        minPitch: 0.18,
+        maxPitch: 1.24,
+        lookTarget: null
+      };
+
+      const input = {
+        forward: false,
+        backward: false,
+        left: false,
+        right: false,
+        bladeUp: false,
+        bladeDown: false,
+        dumpDirt: false,
+        levelGround: false,
+        jump: false,
+        sprint: false
+      };
+
+      function clamp(v, lo, hi) {
+        return Math.max(lo, Math.min(hi, v));
+      }
+
+      function lerp(a, b, t) {
+        return a + (b - a) * clamp(t, 0, 1);
+      }
+
+      function lerpAngle(a, b, t) {
+        let diff = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI;
+        if (diff < -Math.PI) diff += Math.PI * 2;
+        return a + diff * clamp(t, 0, 1);
+      }
+
+      function smoothstep(edge0, edge1, x) {
+        const t = clamp((x - edge0) / (edge1 - edge0), 0, 1);
+        return t * t * (3 - 2 * t);
+      }
+
+      /* Áudio procedural Web Audio API */
+      const audio = {
+        ctx: null,
+        enabled: true,
+        engOsc: null,
+        engGain: null,
+        hydOsc: null,
+        hydGain: null,
+        revTimer: 0,
+        init() {
+          if (this.ctx) return;
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          try {
+            this.ctx = new AC();
+            this.engOsc = this.ctx.createOscillator();
+            this.engGain = this.ctx.createGain();
+            const f = this.ctx.createBiquadFilter();
+            this.engOsc.type = 'sawtooth';
+            this.engOsc.frequency.value = 52;
+            f.type = 'lowpass';
+            f.frequency.value = 210;
+            this.engGain.gain.value = 0;
+            this.engOsc.connect(f);
+            f.connect(this.engGain);
+            this.engGain.connect(this.ctx.destination);
+            this.engOsc.start();
+
+            this.hydOsc = this.ctx.createOscillator();
+            this.hydGain = this.ctx.createGain();
+            this.hydOsc.type = 'triangle';
+            this.hydOsc.frequency.value = 185;
+            this.hydGain.gain.value = 0;
+            this.hydOsc.connect(this.hydGain);
+            this.hydGain.connect(this.ctx.destination);
+            this.hydOsc.start();
+          } catch (_) {}
+        },
+        unlock() {
+          if (!this.enabled) return;
+          this.init();
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(function () {});
+          }
+        },
+        update(ratio, hydOn, reversing, dt) {
+          if (!this.ctx || !this.enabled || this.ctx.state !== 'running') return;
+          const now = this.ctx.currentTime;
+          const r = clamp(Math.abs(ratio), 0, 1.3);
+          this.engOsc.frequency.setTargetAtTime(48 + r * 70, now, 0.08);
+          this.engGain.gain.setTargetAtTime(0.024 + r * 0.032, now, 0.1);
+          this.hydGain.gain.setTargetAtTime(hydOn ? 0.022 : 0.0001, now, 0.05);
+          if (reversing) {
+            this.revTimer -= dt;
+            if (this.revTimer <= 0) {
+              this.tone(980, 0.12, 'square', 0.02);
+              this.revTimer = 0.72;
+            }
+          } else {
+            this.revTimer = 0;
+          }
+        },
+        tone(freq, dur, type, vol) {
+          if (!this.enabled) return;
+          this.init();
+          if (!this.ctx || this.ctx.state !== 'running') return;
+          try {
+            const now = this.ctx.currentTime;
+            const o = this.ctx.createOscillator();
+            const g = this.ctx.createGain();
+            o.type = type || 'triangle';
+            o.frequency.setValueAtTime(freq, now);
+            g.gain.setValueAtTime(vol || 0.06, now);
+            g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+            o.connect(g);
+            g.connect(this.ctx.destination);
+            o.start(now);
+            o.stop(now + dur);
+          } catch (_) {}
+        },
+        horn() {
+          this.tone(240, 0.28, 'sawtooth', 0.055);
+          this.tone(302, 0.28, 'sawtooth', 0.045);
+        },
+        deliver() {
+          this.tone(523, 0.11, 'triangle', 0.08);
+          const self = this;
+          setTimeout(function () { self.tone(659, 0.16, 'triangle', 0.08); }, 90);
+        },
+        upgrade() {
+          this.tone(440, 0.09, 'sine', 0.07);
+          const self = this;
+          setTimeout(function () { self.tone(587, 0.09, 'sine', 0.07); }, 80);
+          setTimeout(function () { self.tone(880, 0.16, 'sine', 0.08); }, 160);
+        }
+      };
+
+      function getBucketCapacity() { return 2 + upgrades.bucket; }
+      function getMaxSpeed() { return vehicleState.baseMaxSpeed + (upgrades.engine - 1) * 3.0; }
+      function getValueMultiplier() { return 1 + (upgrades.value - 1) * 0.25; }
+      function getUpgradeCost(key) {
+        const base = { engine: 400, bucket: 500, value: 600 }[key];
+        return Math.round(base * Math.pow(1.55, upgrades[key] - 1));
+      }
+      function getBuildingFloorsCount() {
+        return Math.min(MAX_BUILDING_FLOORS, (contractState.tier - 1) * 2 + Math.floor(loadsDelivered / 12));
+      }
+
+      function saveProgress() {
+        try {
+          localStorage.setItem(SAVE_KEY, JSON.stringify({
+            cash: cash,
+            loadsDelivered: loadsDelivered,
+            fuel: fuel,
+            upgrades: upgrades,
+            contractState: contractState
+          }));
+        } catch (_) {}
+      }
+
+      function loadProgress() {
+        try {
+          const raw = localStorage.getItem(SAVE_KEY);
+          if (!raw) return;
+          const d = JSON.parse(raw);
+          if (typeof d.cash === 'number') cash = d.cash;
+          if (typeof d.loadsDelivered === 'number') loadsDelivered = d.loadsDelivered;
+          if (typeof d.fuel === 'number') fuel = clamp(d.fuel, 0, maxFuel);
+          if (d.upgrades) {
+            upgrades.engine = Math.max(1, Number(d.upgrades.engine) || 1);
+            upgrades.bucket = Math.max(1, Number(d.upgrades.bucket) || 1);
+            upgrades.value = Math.max(1, Number(d.upgrades.value) || 1);
+          }
+          if (d.contractState) {
+            contractState.target = Math.max(1, Number(d.contractState.target) || 8);
+            contractState.progress = Math.max(0, Number(d.contractState.progress) || 0);
+            contractState.reward = Math.max(100, Number(d.contractState.reward) || 1200);
+            contractState.tier = Math.max(1, Number(d.contractState.tier) || 1);
+          }
+        } catch (_) {}
+      }
+
+      /* Área central 100% plana (|x| <= 95, |z| <= 95) e estradas principais (|x| <= 22, |z| <= 22) */
+      function isStrictlyFlatZone(x, z) {
+        if (Math.abs(x) <= 95 && Math.abs(z) <= 95) return true;
+        if (Math.abs(z) <= 22) return true;
+        if (Math.abs(x) <= 22) return true;
+        return false;
+      }
+
+      function getTerrainBlend(x, z) {
+        if (isStrictlyFlatZone(x, z)) return 0.0;
+        const dxCenter = Math.max(0, Math.abs(x) - 95);
+        const dzCenter = Math.max(0, Math.abs(z) - 95);
+        const distFromSite = Math.hypot(dxCenter, dzCenter);
+        const siteBlend = smoothstep(0, 65, distFromSite);
+
+        const roadEWBlend = smoothstep(22, 62, Math.abs(z));
+        const roadNSBlend = smoothstep(22, 62, Math.abs(x));
+        return siteBlend * roadEWBlend * roadNSBlend;
+      }
+
+      function isInMudZone(x, z) {
+        for (let i = 0; i < mudZones.length; i++) {
+          const mz = mudZones[i];
+          if (Math.hypot(x - mz.x, z - mz.z) < mz.radius) return true;
+        }
+        return false;
+      }
+
+      function computeInitialHeight(x, z) {
+        const blend = getTerrainBlend(x, z);
+        if (blend <= 0.0001) return 0.0;
+
+        let h = 0.0;
+        for (let i = 0; i < gaussianHills.length; i++) {
+          const g = gaussianHills[i];
+          const dx = x - g.x;
+          const dz = z - g.z;
+          const r2 = dx * dx + dz * dz;
+          const s2 = g.sigma * g.sigma;
+          h += g.height * Math.exp(-r2 / (2.0 * s2));
+        }
+
+        return h * blend;
+      }
+
+      function setTerrainVertexColor(idx, x, z, h) {
+        const i4 = idx * 4;
+        if (isInMudZone(x, z)) {
+          terrainColors[i4] = 0.29;
+          terrainColors[i4 + 1] = 0.216;
+          terrainColors[i4 + 2] = 0.157;
+          terrainColors[i4 + 3] = 1.0;
+          return;
+        }
+        if (h > 10.0) {
+          const t = clamp((h - 10.0) / 8.0, 0, 1);
+          terrainColors[i4] = lerp(0.36, 0.431, t);
+          terrainColors[i4 + 1] = lerp(0.54, 0.416, t);
+          terrainColors[i4 + 2] = lerp(0.24, 0.392, t);
+        } else if ((Math.abs(x) <= 58 && Math.abs(z) <= 58) || Math.abs(x) <= 18 || Math.abs(z) <= 18) {
+          terrainColors[i4] = 0.545;
+          terrainColors[i4 + 1] = 0.388;
+          terrainColors[i4 + 2] = 0.235;
+        } else {
+          const n = Math.sin(x * 0.04) * Math.cos(z * 0.04);
+          if (n > 0.32) {
+            terrainColors[i4] = 0.361;
+            terrainColors[i4 + 1] = 0.541;
+            terrainColors[i4 + 2] = 0.243;
+          } else if (n < -0.32) {
+            terrainColors[i4] = 0.267;
+            terrainColors[i4 + 1] = 0.420;
+            terrainColors[i4 + 2] = 0.188;
+          } else {
+            terrainColors[i4] = 0.310;
+            terrainColors[i4 + 1] = 0.478;
+            terrainColors[i4 + 2] = 0.220;
+          }
+        }
+        terrainColors[i4 + 3] = 1.0;
+      }
+
+      function getGroundY(x, z, offset) {
+        const extra = typeof offset === 'number' ? offset : 0;
+        if (!terrainHeights) return extra;
+
+        const u = clamp((x + MAP_HALF) / MAP_SIZE, 0, 0.999999);
+        const v = clamp((MAP_HALF - z) / MAP_SIZE, 0, 0.999999);
+        const gx = u * TERRAIN_SEGS;
+        const gz = v * TERRAIN_SEGS;
+        const ix = Math.floor(gx);
+        const iz = Math.floor(gz);
+        const fx = gx - ix;
+        const fz = gz - iz;
+        const row = TERRAIN_SEGS + 1;
+
+        const h00 = terrainHeights[iz * row + ix];
+        const h10 = terrainHeights[iz * row + ix + 1];
+        const h01 = terrainHeights[(iz + 1) * row + ix];
+        const h11 = terrainHeights[(iz + 1) * row + ix + 1];
+
+        const h0 = h00 + (h10 - h00) * fx;
+        const h1 = h01 + (h11 - h01) * fx;
+        return h0 + (h1 - h0) * fz + extra;
+      }
+
+      function smoothAndClampRegion(minX, maxX, minZ, maxZ) {
+        const row = TERRAIN_SEGS + 1;
+        for (let z = Math.max(1, minZ); z <= Math.min(TERRAIN_SEGS - 1, maxZ); z++) {
+          for (let x = Math.max(1, minX); x <= Math.min(TERRAIN_SEGS - 1, maxX); x++) {
+            const idx = z * row + x;
+            const vx = terrainPositions[idx * 3];
+            const vz = terrainPositions[idx * 3 + 2];
+            if (isStrictlyFlatZone(vx, vz)) {
+              terrainHeights[idx] = 0.0;
+              terrainPositions[idx * 3 + 1] = 0.0;
+              continue;
+            }
+            const avg = (
+              terrainHeights[idx - 1] +
+              terrainHeights[idx + 1] +
+              terrainHeights[idx - row] +
+              terrainHeights[idx + row]
+            ) * 0.25;
+            let h = lerp(terrainHeights[idx], avg, 0.22);
+            h = clamp(h, avg - MAX_ADJ_SLOPE_DIFF, avg + MAX_ADJ_SLOPE_DIFF);
+            h = clamp(h, -1.8, 25.0);
+            terrainHeights[idx] = h;
+            terrainPositions[idx * 3 + 1] = h;
+            setTerrainVertexColor(idx, vx, vz, h);
+          }
+        }
+      }
+
+      function deformTerrain(wx, wz, radius, delta) {
+        if (!terrainPositions || !terrainHeights || !terrainMesh) return false;
+        const row = TERRAIN_SEGS + 1;
+        const cellSize = MAP_SIZE / TERRAIN_SEGS;
+        const rCells = Math.ceil(radius / cellSize) + 1;
+        const cx = Math.round(((wx + MAP_HALF) / MAP_SIZE) * TERRAIN_SEGS);
+        const cz = Math.round(((MAP_HALF - wz) / MAP_SIZE) * TERRAIN_SEGS);
+        const minX = Math.max(0, cx - rCells);
+        const maxX = Math.min(TERRAIN_SEGS, cx + rCells);
+        const minZ = Math.max(0, cz - rCells);
+        const maxZ = Math.min(TERRAIN_SEGS, cz + rCells);
+        let changed = false;
+        const clampedDelta = clamp(delta, -0.14, 0.18);
+
+        for (let z = minZ; z <= maxZ; z++) {
+          for (let x = minX; x <= maxX; x++) {
+            const idx = z * row + x;
+            const vx = terrainPositions[idx * 3];
+            const vz = terrainPositions[idx * 3 + 2];
+            if (isStrictlyFlatZone(vx, vz)) continue;
+            const blend = getTerrainBlend(vx, vz);
+            if (blend < 0.05) continue;
+
+            const dist = Math.hypot(vx - wx, vz - wz);
+            if (dist >= radius) continue;
+            const falloff = Math.cos((dist / radius) * (Math.PI / 2));
+            const oldH = terrainHeights[idx];
+            const newH = clamp(oldH + clampedDelta * falloff * blend, -1.8, 25.0);
+            if (Math.abs(newH - oldH) > 0.0005) {
+              terrainHeights[idx] = newH;
+              terrainPositions[idx * 3 + 1] = newH;
+              setTerrainVertexColor(idx, vx, vz, newH);
+              changed = true;
+            }
+          }
+        }
+
+        if (changed) {
+          smoothAndClampRegion(minX - 1, maxX + 1, minZ - 1, maxZ + 1);
+          terrainMesh.updateVerticesData(BABYLON.VertexBuffer.PositionKind, terrainPositions);
+          terrainMesh.updateVerticesData(BABYLON.VertexBuffer.ColorKind, terrainColors);
+          terrainDirty = true;
+        }
+        return changed;
+      }
+
+      function levelTerrainAround(wx, wz, targetY, radius) {
+        if (!terrainPositions || !terrainHeights || !terrainMesh) return;
+        const row = TERRAIN_SEGS + 1;
+        const cellSize = MAP_SIZE / TERRAIN_SEGS;
+        const rCells = Math.ceil(radius / cellSize) + 1;
+        const cx = Math.round(((wx + MAP_HALF) / MAP_SIZE) * TERRAIN_SEGS);
+        const cz = Math.round(((MAP_HALF - wz) / MAP_SIZE) * TERRAIN_SEGS);
+        const minX = Math.max(0, cx - rCells);
+        const maxX = Math.min(TERRAIN_SEGS, cx + rCells);
+        const minZ = Math.max(0, cz - rCells);
+        const maxZ = Math.min(TERRAIN_SEGS, cz + rCells);
+        let changed = false;
+
+        for (let z = minZ; z <= maxZ; z++) {
+          for (let x = minX; x <= maxX; x++) {
+            const idx = z * row + x;
+            const vx = terrainPositions[idx * 3];
+            const vz = terrainPositions[idx * 3 + 2];
+            if (isStrictlyFlatZone(vx, vz)) continue;
+            const dist = Math.hypot(vx - wx, vz - wz);
+            if (dist >= radius) continue;
+            const oldH = terrainHeights[idx];
+            const newH = lerp(oldH, targetY, 0.25);
+            if (Math.abs(newH - oldH) > 0.001) {
+              terrainHeights[idx] = newH;
+              terrainPositions[idx * 3 + 1] = newH;
+              setTerrainVertexColor(idx, vx, vz, newH);
+              changed = true;
+            }
+          }
+        }
+
+        if (changed) {
+          smoothAndClampRegion(minX - 1, maxX + 1, minZ - 1, maxZ + 1);
+          terrainMesh.updateVerticesData(BABYLON.VertexBuffer.PositionKind, terrainPositions);
+          terrainMesh.updateVerticesData(BABYLON.VertexBuffer.ColorKind, terrainColors);
+          terrainDirty = true;
+        }
+      }
+
+      function resetTerrain() {
+        if (!terrainPositions || !terrainBaseHeights || !terrainMesh) return;
+        const count = terrainBaseHeights.length;
+        for (let i = 0; i < count; i++) {
+          const x = terrainPositions[i * 3];
+          const z = terrainPositions[i * 3 + 2];
+          const h = terrainBaseHeights[i];
+          terrainHeights[i] = h;
+          terrainPositions[i * 3 + 1] = h;
+          setTerrainVertexColor(i, x, z, h);
+        }
+        terrainMesh.updateVerticesData(BABYLON.VertexBuffer.PositionKind, terrainPositions);
+        terrainMesh.updateVerticesData(BABYLON.VertexBuffer.ColorKind, terrainColors);
+        BABYLON.VertexData.ComputeNormals(terrainPositions, terrainMesh.getIndices(), terrainNormals);
+        terrainMesh.updateVerticesData(BABYLON.VertexBuffer.NormalKind, terrainNormals);
+        terrainDirty = false;
+        showToast('Terreno restaurado!');
+      }
+
+      function makePBR(name, colorHex, roughness, metallic) {
+        const m = new BABYLON.PBRMetallicRoughnessMaterial(name, scene);
+        m.baseColor = BABYLON.Color3.FromHexString(colorHex);
+        m.roughness = typeof roughness === 'number' ? roughness : 0.65;
+        m.metallic = typeof metallic === 'number' ? metallic : 0.1;
+        return m;
+      }
+
+      /* Texturas procedurais definidas explicitamente ANTES de construir estradas e terreno */
+      function createDirtTextures(targetScene) {
+        const activeScene = targetScene || scene;
+        try {
+          const size = 256;
+          const albedo = new BABYLON.DynamicTexture('dirtAlbedo', size, activeScene, true);
+          const ctx = albedo.getContext();
+          ctx.fillStyle = '#e8e4dc';
+          ctx.fillRect(0, 0, size, size);
+          for (let i = 0; i < 2400; i++) {
+            const x = Math.random() * size;
+            const y = Math.random() * size;
+            const w = 1 + Math.random() * 2.2;
+            const h = 1 + Math.random() * 3.0;
+            ctx.fillStyle = Math.random() > 0.5
+              ? 'rgba(110, 128, 92, 0.14)'
+              : 'rgba(155, 136, 112, 0.12)';
+            ctx.fillRect(x, y, w, h);
+          }
+          albedo.update();
+          albedo.wrapU = BABYLON.Texture.WRAP_ADDRESSMODE;
+          albedo.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE;
+          albedo.uScale = 48;
+          albedo.vScale = 48;
+
+          const bump = new BABYLON.DynamicTexture('dirtBump', size, activeScene, true);
+          const bctx = bump.getContext();
+          bctx.fillStyle = '#808080';
+          bctx.fillRect(0, 0, size, size);
+          for (let i = 0; i < 1200; i++) {
+            const v = 112 + Math.floor(Math.random() * 38);
+            bctx.fillStyle = 'rgb(' + v + ',' + v + ',' + v + ')';
+            bctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
+          }
+          bump.update();
+          bump.wrapU = BABYLON.Texture.WRAP_ADDRESSMODE;
+          bump.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE;
+          bump.uScale = 48;
+          bump.vScale = 48;
+
+          return { albedo: albedo, bump: bump };
+        } catch (_) {
+          return null;
+        }
+      }
+
+      function createAsphaltTexture(targetScene) {
+        const activeScene = targetScene || scene;
+        try {
+          const dt = new BABYLON.DynamicTexture('asphaltTex', { width: 256, height: 256 }, activeScene, true);
+          const ctx = dt.getContext();
+          ctx.fillStyle = '#2d3136';
+          ctx.fillRect(0, 0, 256, 256);
+          for (let i = 0; i < 1600; i++) {
+            ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.14)';
+            ctx.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
+          }
+          ctx.fillStyle = '#f59e0b';
+          ctx.fillRect(122, 16, 12, 84);
+          ctx.fillRect(122, 148, 12, 84);
+          ctx.fillStyle = '#e5e7eb';
+          ctx.fillRect(8, 0, 6, 256);
+          ctx.fillRect(242, 0, 6, 256);
+          dt.update();
+          dt.wrapU = BABYLON.Texture.WRAP_ADDRESSMODE;
+          dt.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE;
+          dt.uScale = 1;
+          dt.vScale = 48;
+          return dt;
+        } catch (_) {
+          return null;
+        }
+      }
+
+      function createLoaderStripeTexture() {
+        const dt = new BABYLON.DynamicTexture('loaderStripeTex', { width: 256, height: 128 }, scene, true);
+        const ctx = dt.getContext();
+        ctx.fillStyle = '#f5b301';
+        ctx.fillRect(0, 0, 256, 128);
+        ctx.fillStyle = '#1c1917';
+        for (let i = -128; i < 320; i += 36) {
+          ctx.beginPath();
+          ctx.moveTo(i, 92);
+          ctx.lineTo(i + 18, 92);
+          ctx.lineTo(i - 6, 128);
+          ctx.lineTo(i - 24, 128);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.fillStyle = '#1f2937';
+        ctx.fillRect(0, 88, 256, 4);
+        dt.update();
+        return dt;
+      }
+
+      function createBrushedMetalTexture() {
+        const dt = new BABYLON.DynamicTexture('brushedMetalTex', { width: 256, height: 256 }, scene, true);
+        const ctx = dt.getContext();
+        ctx.fillStyle = '#4b525a';
+        ctx.fillRect(0, 0, 256, 256);
+        for (let i = 0; i < 650; i++) {
+          const y = Math.random() * 256;
+          const x = Math.random() * 256;
+          const len = 18 + Math.random() * 65;
+          ctx.fillStyle = Math.random() > 0.45 ? 'rgba(220,226,232,0.12)' : 'rgba(20,24,28,0.16)';
+          ctx.fillRect(x, y, len, 1 + Math.random() * 1.4);
+        }
+        dt.update();
+        return dt;
+      }
+
+      function createHazardTexture() {
+        const dt = new BABYLON.DynamicTexture('hazardTex', 128, scene, true);
+        const ctx = dt.getContext();
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillRect(0, 0, 128, 128);
+        ctx.fillStyle = '#1c1917';
+        for (let i = -128; i < 256; i += 32) {
+          ctx.beginPath();
+          ctx.moveTo(i, 0);
+          ctx.lineTo(i + 16, 0);
+          ctx.lineTo(i - 48, 128);
+          ctx.lineTo(i - 64, 128);
+          ctx.closePath();
+          ctx.fill();
+        }
+        dt.update();
+        dt.wrapU = BABYLON.Texture.WRAP_ADDRESSMODE;
+        dt.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE;
+        dt.uScale = 5;
+        return dt;
+      }
+
+      function buildAtmosphericSky() {
+        const skyTex = new BABYLON.DynamicTexture('skyGrad', { width: 64, height: 256 }, scene, false);
+        const ctx = skyTex.getContext();
+        const grad = ctx.createLinearGradient(0, 0, 0, 256);
+        grad.addColorStop(0.0, '#1d4ed8');
+        grad.addColorStop(0.45, '#60a5fa');
+        grad.addColorStop(0.78, '#bae6fd');
+        grad.addColorStop(1.0, '#ead8be');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 64, 256);
+        skyTex.update();
+
+        skyDomeMesh = BABYLON.MeshBuilder.CreateSphere('skyDome', { diameter: 1650, segments: 24 }, scene);
+        const skyMat = new BABYLON.StandardMaterial('skyMat', scene);
+        skyMat.emissiveTexture = skyTex;
+        skyMat.disableLighting = true;
+        skyMat.backFaceCulling = false;
+        skyDomeMesh.material = skyMat;
+
+        sunMesh = BABYLON.MeshBuilder.CreateSphere('sunDisc', { diameter: 42 }, scene);
+        sunMesh.position.set(320, 260, 240);
+        const sunMat = new BABYLON.StandardMaterial('sunMat', scene);
+        sunMat.emissiveColor = new BABYLON.Color3(1.0, 0.95, 0.72);
+        sunMat.disableLighting = true;
+        sunMesh.material = sunMat;
+
+        const cloudMat = new BABYLON.StandardMaterial('cloudMat', scene);
+        cloudMat.emissiveColor = new BABYLON.Color3(0.96, 0.95, 0.92);
+        cloudMat.alpha = 0.82;
+        cloudMat.disableLighting = true;
+
+        cloudMeshes = [];
+        for (let i = 0; i < 20; i++) {
+          const c = new BABYLON.TransformNode('cloud_' + i, scene);
+          for (let j = 0; j < 3; j++) {
+            const puff = BABYLON.MeshBuilder.CreateSphere('cp_' + i + '_' + j, { diameter: 18 + (j % 2) * 8, segments: 8 }, scene);
+            puff.position.set((j - 1) * 14, (j === 1 ? 3 : 0), (Math.random() - 0.5) * 9);
+            puff.scaling.y = 0.45;
+            puff.parent = c;
+            puff.material = cloudMat;
+          }
+          c.position.set((Math.random() - 0.5) * 920, 95 + Math.random() * 55, (Math.random() - 0.5) * 920);
+          c.metadata = { speed: 2.5 + Math.random() * 3.5 };
+          cloudMeshes.push(c);
+        }
+      }
+
+      function buildTerrain() {
+        terrainMesh = BABYLON.MeshBuilder.CreateGround('terrain', {
+          width: MAP_SIZE,
+          height: MAP_SIZE,
+          subdivisions: TERRAIN_SEGS,
+          updatable: true
+        }, scene);
+
+        terrainPositions = terrainMesh.getVerticesData(BABYLON.VertexBuffer.PositionKind);
+        terrainNormals = terrainMesh.getVerticesData(BABYLON.VertexBuffer.NormalKind);
+        const count = terrainPositions.length / 3;
+        terrainHeights = new Float32Array(count);
+        terrainBaseHeights = new Float32Array(count);
+        terrainColors = new Float32Array(count * 4);
+
+        for (let i = 0; i < count; i++) {
+          const x = terrainPositions[i * 3];
+          const z = terrainPositions[i * 3 + 2];
+          const h = computeInitialHeight(x, z);
+          terrainHeights[i] = h;
+          terrainBaseHeights[i] = h;
+          terrainPositions[i * 3 + 1] = h;
+          setTerrainVertexColor(i, x, z, h);
+        }
+
+        terrainMesh.updateVerticesData(BABYLON.VertexBuffer.PositionKind, terrainPositions);
+        terrainMesh.setVerticesData(BABYLON.VertexBuffer.ColorKind, terrainColors, true);
+        BABYLON.VertexData.ComputeNormals(terrainPositions, terrainMesh.getIndices(), terrainNormals);
+        terrainMesh.updateVerticesData(BABYLON.VertexBuffer.NormalKind, terrainNormals);
+
+        const tex = createDirtTextures(scene);
+        if (tex) {
+          const tMat = new BABYLON.StandardMaterial('terrainMat', scene);
+          tMat.diffuseTexture = tex.albedo;
+          tMat.bumpTexture = tex.bump;
+          tMat.bumpTexture.level = 0.35;
+          tMat.specularColor = new BABYLON.Color3(0.06, 0.05, 0.04);
+          tMat.backFaceCulling = true;
+          terrainMesh.material = tMat;
+        } else {
+          terrainMesh.material = makePBR('terrainFallbackMat', '#6d7a46', 0.92, 0.02);
+        }
+        terrainMesh.receiveShadows = true;
+
+        /* Estradas principais com fallback seguro para PBRMetallicRoughnessMaterial */
+        let roadMat = null;
+        try {
+          const asphaltTex = createAsphaltTexture(scene);
+          roadMat = new BABYLON.PBRMetallicRoughnessMaterial('roadMat', scene);
+          if (asphaltTex) {
+            roadMat.baseTexture = asphaltTex;
+          } else {
+            roadMat.baseColor = BABYLON.Color3.FromHexString('#2d3136');
+          }
+          roadMat.roughness = 0.86;
+          roadMat.metallic = 0.05;
+        } catch (_) {
+          roadMat = makePBR('roadFallbackMat', '#2d3136', 0.88, 0.04);
+        }
+
+        const roadEW = BABYLON.MeshBuilder.CreateGround('roadEW', { width: MAP_SIZE - 8, height: 14 }, scene);
+        roadEW.position.set(0, 0.08, 0);
+        roadEW.material = roadMat;
+        roadEW.receiveShadows = true;
+
+        const roadNS = BABYLON.MeshBuilder.CreateGround('roadNS', { width: 14, height: MAP_SIZE - 8 }, scene);
+        roadNS.position.set(0, 0.075, 0);
+        roadNS.material = roadMat;
+        roadNS.receiveShadows = true;
+      }
+
+      function buildCentralSite() {
+        const slab = BABYLON.MeshBuilder.CreateBox('dropSlab', {
+          width: dropZoneBounds.width,
+          height: 0.14,
+          depth: dropZoneBounds.depth
+        }, scene);
+        slab.position.set(dropZoneBounds.x, 0.07, dropZoneBounds.z);
+        slab.material = makePBR('concreteMat', '#6b6660', 0.9, 0.05);
+        slab.receiveShadows = true;
+
+        const warnMat = new BABYLON.PBRMetallicRoughnessMaterial('warnMat', scene);
+        warnMat.baseTexture = createHazardTexture();
+        warnMat.roughness = 0.5;
+        warnMat.metallic = 0.2;
+
+        const b1 = BABYLON.MeshBuilder.CreateBox('b1', { width: dropZoneBounds.width, height: 0.2, depth: 0.7 }, scene);
+        b1.position.set(dropZoneBounds.x, 0.16, dropZoneBounds.z - dropZoneBounds.depth / 2 + 0.35);
+        b1.material = warnMat;
+        const b2 = b1.clone('b2');
+        b2.position.z = dropZoneBounds.z + dropZoneBounds.depth / 2 - 0.35;
+
+        const coneMat = makePBR('coneMat', '#ff5500', 0.45, 0.1);
+        const corners = [
+          [dropZoneBounds.x - dropZoneBounds.width / 2 - 0.8, dropZoneBounds.z - dropZoneBounds.depth / 2 - 0.8],
+          [dropZoneBounds.x + dropZoneBounds.width / 2 + 0.8, dropZoneBounds.z - dropZoneBounds.depth / 2 - 0.8],
+          [dropZoneBounds.x - dropZoneBounds.width / 2 - 0.8, dropZoneBounds.z + dropZoneBounds.depth / 2 + 0.8],
+          [dropZoneBounds.x + dropZoneBounds.width / 2 + 0.8, dropZoneBounds.z + dropZoneBounds.depth / 2 + 0.8]
+        ];
+        corners.forEach(function (pt, idx) {
+          const c = BABYLON.MeshBuilder.CreateCylinder('cone_' + idx, { diameterTop: 0.05, diameterBottom: 0.7, height: 1.0, tessellation: 10 }, scene);
+          c.position.set(pt[0], getGroundY(pt[0], pt[1], 0.5), pt[1]);
+          c.material = coneMat;
+          shadowGenerator.addShadowCaster(c);
+        });
+
+        const cont = BABYLON.MeshBuilder.CreateBox('container', { width: 9.5, height: 3.6, depth: 3.8 }, scene);
+        cont.position.set(22, getGroundY(22, -26, 1.8), -26);
+        cont.material = makePBR('contMat', '#1d4ed8', 0.48, 0.42);
+        shadowGenerator.addShadowCaster(cont);
+        colliders.push({ x: 22, z: -26, radius: 5.4 });
+      }
+
+      function buildProgressiveBuilding() {
+        buildingGroup = new BABYLON.TransformNode('buildingRoot', scene);
+        buildingGroup.position.set(buildingPos.x, getGroundY(buildingPos.x, buildingPos.z, 0), buildingPos.z);
+
+        const slab = BABYLON.MeshBuilder.CreateBox('bBase', { width: 11, height: 0.4, depth: 10 }, scene);
+        slab.position.y = 0.2;
+        slab.parent = buildingGroup;
+        slab.material = makePBR('bBaseMat', '#57534e', 0.9, 0.05);
+        slab.receiveShadows = true;
+
+        const wallMat = makePBR('bWallMat', '#d6d3d1', 0.72, 0.1);
+        const glassMat = new BABYLON.PBRMetallicRoughnessMaterial('bGlassMat', scene);
+        glassMat.baseColor = BABYLON.Color3.FromHexString('#0284c7');
+        glassMat.roughness = 0.12;
+        glassMat.metallic = 0.75;
+        glassMat.alpha = 0.7;
+        const beamMat = makePBR('bBeamMat', '#f59e0b', 0.45, 0.35);
+
+        buildingFloors = [];
+        for (let i = 0; i < MAX_BUILDING_FLOORS; i++) {
+          const floor = new BABYLON.TransformNode('floor_' + i, scene);
+          floor.position.y = 0.4 + i * 3.1;
+          floor.parent = buildingGroup;
+
+          const fSlab = BABYLON.MeshBuilder.CreateBox('fSlab_' + i, { width: 10.2, height: 0.35, depth: 9.2 }, scene);
+          fSlab.position.y = 3.0;
+          fSlab.parent = floor;
+          fSlab.material = wallMat;
+
+          const cols = [[-4.7, -4.2], [4.7, -4.2], [-4.7, 4.2], [4.7, 4.2]];
+          cols.forEach(function (cp, ci) {
+            const col = BABYLON.MeshBuilder.CreateBox('col_' + i + '_' + ci, { width: 0.55, height: 3.0, depth: 0.55 }, scene);
+            col.position.set(cp[0], 1.5, cp[1]);
+            col.parent = floor;
+            col.material = beamMat;
+          });
+
+          const gf = BABYLON.MeshBuilder.CreateBox('gf_' + i, { width: 8.6, height: 2.2, depth: 0.18 }, scene);
+          gf.position.set(0, 1.55, 4.2);
+          gf.parent = floor;
+          gf.material = glassMat;
+          const gb = gf.clone('gb_' + i);
+          gb.position.z = -4.2;
+
+          floor.setEnabled(false);
+          buildingFloors.push(floor);
+        }
+
+        buildingRoof = BABYLON.MeshBuilder.CreateBox('bRoof', { width: 10.8, height: 0.5, depth: 9.8 }, scene);
+        buildingRoof.parent = buildingGroup;
+        buildingRoof.material = makePBR('bRoofMat', '#334155', 0.55, 0.45);
+        buildingRoof.setEnabled(false);
+        colliders.push({ x: buildingPos.x, z: buildingPos.z, radius: 6.2 });
+      }
+
+      function buildFuelStation() {
+        const fy = getGroundY(fuelStationPos.x, fuelStationPos.z, 0);
+        const pad = BABYLON.MeshBuilder.CreateBox('fuelPad', { width: 8.5, height: 0.16, depth: 7.5 }, scene);
+        pad.position.set(fuelStationPos.x, fy + 0.08, fuelStationPos.z);
+        pad.material = makePBR('fuelPadMat', '#57534e', 0.85, 0.05);
+        pad.receiveShadows = true;
+
+        const canopy = BABYLON.MeshBuilder.CreateBox('fuelCanopy', { width: 8.6, height: 0.5, depth: 6.8 }, scene);
+        canopy.position.set(fuelStationPos.x, fy + 4.4, fuelStationPos.z);
+        canopy.material = makePBR('canopyMat', '#0284c7', 0.4, 0.4);
+        shadowGenerator.addShadowCaster(canopy);
+
+        const pillar = BABYLON.MeshBuilder.CreateBox('fuelPillar', { width: 0.65, height: 4.4, depth: 0.65 }, scene);
+        pillar.position.set(fuelStationPos.x - 2.6, fy + 2.2, fuelStationPos.z);
+        pillar.material = makePBR('pillarMat', '#e5e7eb', 0.55, 0.2);
+
+        const pump = BABYLON.MeshBuilder.CreateBox('fuelPump', { width: 1.2, height: 2.1, depth: 0.85 }, scene);
+        pump.position.set(fuelStationPos.x, fy + 1.05, fuelStationPos.z);
+        pump.material = makePBR('pumpMat', '#f59e0b', 0.45, 0.25);
+        shadowGenerator.addShadowCaster(pump);
+
+        fuelRing = BABYLON.MeshBuilder.CreateTorus('fuelRing', { diameter: 9.2, thickness: 0.22, tessellation: 32 }, scene);
+        fuelRing.position.set(fuelStationPos.x, fy + 0.14, fuelStationPos.z);
+        const rMat = new BABYLON.StandardMaterial('fuelRingMat', scene);
+        rMat.emissiveColor = new BABYLON.Color3(0.22, 0.74, 0.97);
+        rMat.disableLighting = true;
+        fuelRing.material = rMat;
+
+        colliders.push({ x: fuelStationPos.x, z: fuelStationPos.z, radius: 1.4 });
+      }
+
+      function buildDumpTruck() {
+        truckRoot = new BABYLON.TransformNode('truckRoot', scene);
+        const white = makePBR('tWhite', '#e5e7eb', 0.4, 0.25);
+        const orange = makePBR('tOrange', '#d97706', 0.45, 0.35);
+        const dark = makePBR('tDark', '#1f2937', 0.88, 0.1);
+
+        const cab = BABYLON.MeshBuilder.CreateBox('tCab', { width: 2.6, height: 2.2, depth: 2.4 }, scene);
+        cab.position.set(0, 1.9, 2.5);
+        cab.parent = truckRoot;
+        cab.material = white;
+        shadowGenerator.addShadowCaster(cab);
+
+        const bed = BABYLON.MeshBuilder.CreateBox('tBed', { width: 2.9, height: 2.0, depth: 5.2 }, scene);
+        bed.position.set(0, 2.1, -1.5);
+        bed.parent = truckRoot;
+        bed.material = orange;
+        shadowGenerator.addShadowCaster(bed);
+
+        const chassis = BABYLON.MeshBuilder.CreateBox('tCh', { width: 2.1, height: 0.6, depth: 7.6 }, scene);
+        chassis.position.set(0, 1.0, 0.2);
+        chassis.parent = truckRoot;
+        chassis.material = dark;
+
+        const wXs = [-1.35, 1.35];
+        const wZs = [2.4, -0.5, -2.5];
+        wXs.forEach(function (wx) {
+          wZs.forEach(function (wz) {
+            const w = BABYLON.MeshBuilder.CreateCylinder('tw_' + wx + '_' + wz, { diameter: 1.5, height: 0.55, tessellation: 14 }, scene);
+            w.rotation.z = Math.PI / 2;
+            w.position.set(wx, 0.75, wz);
+            w.parent = truckRoot;
+            w.material = dark;
+          });
+        });
+
+        truckCargo = new BABYLON.TransformNode('truckCargo', scene);
+        truckCargo.parent = truckRoot;
+        const cMat = makePBR('tcMat', '#6e4726', 0.96, 0.02);
+        for (let i = 0; i < 4; i++) {
+          const m = BABYLON.MeshBuilder.CreatePolyhedron('tm_' + i, { type: 1, size: 0.95 }, scene);
+          m.position.set(i % 2 === 0 ? -0.55 : 0.55, 3.05, -0.5 - i * 0.85);
+          m.scaling.set(1.1, 0.55, 1.1);
+          m.parent = truckCargo;
+          m.material = cMat;
+        }
+        truckCargo.setEnabled(false);
+
+        truckRoot.position.set(truckState.x, getGroundY(truckState.x, truckState.z, 0), truckState.z);
+        truckRoot.rotation.y = truckState.rotationY;
+      }
+
+      function buildEnvironmentProps() {
+        const trunkMat = makePBR('trunkMat', '#5c3a21', 0.95, 0.02);
+        const leafMat = makePBR('leafMat', '#2f6f3e', 0.85, 0.02);
+        const tuftMat = makePBR('tuftMat', '#4f7a38', 0.88, 0.02);
+
+        for (let i = 0; i < 95; i++) {
+          const x = (Math.random() - 0.5) * 900;
+          const z = (Math.random() - 0.5) * 900;
+          if (isStrictlyFlatZone(x, z)) continue;
+          if (isInMudZone(x, z)) continue;
+          const y = getGroundY(x, z, 0);
+
+          const trunk = BABYLON.MeshBuilder.CreateCylinder('tr_' + i, { diameterTop: 0.55, diameterBottom: 0.9, height: 3.2, tessellation: 7 }, scene);
+          trunk.position.set(x, y + 1.6, z);
+          trunk.material = trunkMat;
+          const crown = BABYLON.MeshBuilder.CreatePolyhedron('lf_' + i, { type: 1, size: 2.2 + Math.random() * 0.8 }, scene);
+          crown.position.set(x, y + 4.3, z);
+          crown.material = leafMat;
+          colliders.push({ x: x, z: z, radius: 1.1 });
+        }
+
+        /* 110 tufos de grama ancorados ao solo */
+        for (let j = 0; j < 110; j++) {
+          const angle = Math.random() * Math.PI * 2;
+          const dist = 56 + Math.random() * 210;
+          const gx = Math.cos(angle) * dist;
+          const gz = Math.sin(angle) * dist;
+          if (Math.abs(gx) <= 16 || Math.abs(gz) <= 16) continue;
+          if (isInMudZone(gx, gz)) continue;
+          const gy = getGroundY(gx, gz, 0);
+          if (gy > 11) continue;
+
+          const tuft = BABYLON.MeshBuilder.CreatePolyhedron('tuft_' + j, { type: 1, size: 0.55 + Math.random() * 0.35 }, scene);
+          tuft.scaling.set(1.25, 0.58, 1.25);
+          tuft.position.set(gx, gy + 0.22, gz);
+          tuft.rotation.y = Math.random() * Math.PI;
+          tuft.material = tuftMat;
+        }
+      }
+
+      function buildWheelLoader() {
+        loaderRoot = new BABYLON.TransformNode('loaderRoot', scene);
+        const yellow = makePBR('lYellow', '#f5b301', 0.42, 0.15);
+        const hoodMat = new BABYLON.PBRMetallicRoughnessMaterial('lHoodMat', scene);
+        hoodMat.baseTexture = createLoaderStripeTexture();
+        hoodMat.roughness = 0.42;
+        hoodMat.metallic = 0.15;
+        const dark = makePBR('lDark', '#2b2e33', 0.62, 0.45);
+        const tire = makePBR('lTire', '#1e1e1e', 0.94, 0.04);
+        const rim = makePBR('lRim', '#f5b301', 0.38, 0.45);
+        const steel = makePBR('lSteel', '#d1d5db', 0.25, 0.85);
+        const bucketMat = new BABYLON.PBRMetallicRoughnessMaterial('lBucketMat', scene);
+        bucketMat.baseTexture = createBrushedMetalTexture();
+        bucketMat.roughness = 0.48;
+        bucketMat.metallic = 0.72;
+        const beaconMat = new BABYLON.StandardMaterial('lBeaconMat', scene);
+        beaconMat.emissiveColor = new BABYLON.Color3(1.0, 0.55, 0.05);
+        beaconMat.disableLighting = true;
+        const glass = new BABYLON.PBRMetallicRoughnessMaterial('lGlass', scene);
+        glass.baseColor = BABYLON.Color3.FromHexString('#38bdf8');
+        glass.roughness = 0.08;
+        glass.metallic = 0.85;
+        glass.alpha = 0.48;
+
+        const wPos = [
+          [-1.48, 0.95, 1.45],
+          [1.48, 0.95, 1.45],
+          [-1.48, 0.95, -1.55],
+          [1.48, 0.95, -1.55]
+        ];
+        wheelMeshes = [];
+        frontWheelPivots = [];
+        wPos.forEach(function (p, idx) {
+          const pivot = new BABYLON.TransformNode('wp_' + idx, scene);
+          pivot.position.set(p[0], p[1], p[2]);
+          pivot.parent = loaderRoot;
+
+          const wg = new BABYLON.TransformNode('wg_' + idx, scene);
+          wg.parent = pivot;
+
+          const t = BABYLON.MeshBuilder.CreateCylinder('wt_' + idx, { diameter: 1.9, height: 0.72, tessellation: 20 }, scene);
+          t.rotation.z = Math.PI / 2;
+          t.parent = wg;
+          t.material = tire;
+          shadowGenerator.addShadowCaster(t);
+
+          const r = BABYLON.MeshBuilder.CreateCylinder('wr_' + idx, { diameter: 0.98, height: 0.76, tessellation: 14 }, scene);
+          r.rotation.z = Math.PI / 2;
+          r.parent = wg;
+          r.material = rim;
+
+          const hub = BABYLON.MeshBuilder.CreateCylinder('wh_' + idx, { diameter: 0.36, height: 0.82, tessellation: 8 }, scene);
+          hub.rotation.z = Math.PI / 2;
+          hub.parent = wg;
+          hub.material = dark;
+
+          wheelMeshes.push(wg);
+          if (idx < 2) frontWheelPivots.push(pivot);
+        });
+
+        const chassis = BABYLON.MeshBuilder.CreateBox('lCh', { width: 2.1, height: 0.85, depth: 4.25 }, scene);
+        chassis.position.set(0, 1.2, -0.05);
+        chassis.parent = loaderRoot;
+        chassis.material = dark;
+        shadowGenerator.addShadowCaster(chassis);
+
+        const hood = BABYLON.MeshBuilder.CreateBox('lHood', { width: 2.08, height: 1.28, depth: 2.25 }, scene);
+        hood.position.set(0, 2.15, -1.35);
+        hood.parent = loaderRoot;
+        hood.material = hoodMat;
+        shadowGenerator.addShadowCaster(hood);
+
+        const grille = BABYLON.MeshBuilder.CreateBox('lGrille', { width: 1.55, height: 0.9, depth: 0.14 }, scene);
+        grille.position.set(0, 2.15, -2.48);
+        grille.parent = loaderRoot;
+        grille.material = dark;
+
+        const exhaust = BABYLON.MeshBuilder.CreateCylinder('lExhaust', { diameter: 0.16, height: 1.35, tessellation: 10 }, scene);
+        exhaust.position.set(0.68, 3.15, -1.85);
+        exhaust.parent = loaderRoot;
+        exhaust.material = dark;
+
+        [-1.32, 1.32].forEach(function (fx, fi) {
+          const fender = BABYLON.MeshBuilder.CreateBox('lFender_' + fi, { width: 0.58, height: 0.12, depth: 1.75 }, scene);
+          fender.position.set(fx, 1.98, 1.45);
+          fender.parent = loaderRoot;
+          fender.material = dark;
+        });
+
+        driverMesh = new BABYLON.TransformNode('driver', scene);
+        driverMesh.position.set(0, 2.3, 0.45);
+        driverMesh.parent = loaderRoot;
+        const torso = BABYLON.MeshBuilder.CreateBox('dTorso', { width: 0.55, height: 0.75, depth: 0.45 }, scene);
+        torso.parent = driverMesh;
+        torso.material = makePBR('dShirt', '#f97316', 0.7, 0.05);
+        const helm = BABYLON.MeshBuilder.CreateSphere('dHelm', { diameter: 0.48 }, scene);
+        helm.position.y = 0.55;
+        helm.parent = driverMesh;
+        helm.material = makePBR('dHelmM', '#fef08a', 0.35, 0.1);
+
+        const cabGlass = BABYLON.MeshBuilder.CreateBox('lCabG', { width: 1.85, height: 1.45, depth: 1.7 }, scene);
+        cabGlass.position.set(0, 2.6, 0.55);
+        cabGlass.parent = loaderRoot;
+        cabGlass.material = glass;
+
+        const cabRoof = BABYLON.MeshBuilder.CreateBox('lRoof', { width: 2.15, height: 0.22, depth: 2.0 }, scene);
+        cabRoof.position.set(0, 3.4, 0.55);
+        cabRoof.parent = loaderRoot;
+        cabRoof.material = yellow;
+        shadowGenerator.addShadowCaster(cabRoof);
+
+        const beacon = BABYLON.MeshBuilder.CreateCylinder('lBeacon', { diameter: 0.26, height: 0.32, tessellation: 12 }, scene);
+        beacon.position.set(0, 3.65, 0.35);
+        beacon.parent = loaderRoot;
+        beacon.material = beaconMat;
+
+        headLightL = new BABYLON.SpotLight('hlL', new BABYLON.Vector3(-0.7, 2.4, 1.6), new BABYLON.Vector3(0, -0.18, 1), Math.PI / 3.2, 1.8, scene);
+        headLightL.parent = loaderRoot;
+        headLightL.intensity = 0;
+        headLightR = new BABYLON.SpotLight('hlR', new BABYLON.Vector3(0.7, 2.4, 1.6), new BABYLON.Vector3(0, -0.18, 1), Math.PI / 3.2, 1.8, scene);
+        headLightR.parent = loaderRoot;
+        headLightR.intensity = 0;
+
+        bladePivot = new BABYLON.TransformNode('bladePivot', scene);
+        bladePivot.position.set(0, 1.5, 1.15);
+        bladePivot.parent = loaderRoot;
+
+        [-1.12, 1.12].forEach(function (ax, i) {
+          const arm = BABYLON.MeshBuilder.CreateBox('arm_' + i, { width: 0.26, height: 0.34, depth: 1.25 }, scene);
+          arm.position.set(ax, -0.22, 0.6);
+          arm.parent = bladePivot;
+          arm.material = yellow;
+
+          const cyl = BABYLON.MeshBuilder.CreateCylinder('cyl_' + i, { diameter: 0.14, height: 1.1, tessellation: 10 }, scene);
+          cyl.position.set(ax, 0.16, 0.55);
+          cyl.rotation.x = Math.PI / 2 - 0.35;
+          cyl.parent = bladePivot;
+          cyl.material = steel;
+        });
+
+        const bBack = BABYLON.MeshBuilder.CreateBox('bBack', { width: 4.16, height: 1.52, depth: 0.26 }, scene);
+        bBack.position.set(0, -0.16, 1.26);
+        bBack.rotation.x = -0.24;
+        bBack.parent = bladePivot;
+        bBack.material = bucketMat;
+
+        const bFloor = BABYLON.MeshBuilder.CreateBox('bFloor', { width: 4.16, height: 0.22, depth: 1.72 }, scene);
+        bFloor.position.set(0, -0.88, 2.40);
+        bFloor.parent = bladePivot;
+        bFloor.material = bucketMat;
+
+        [-2.02, 2.02].forEach(function (sx, si) {
+          const sidePlate = BABYLON.MeshBuilder.CreateBox('bSide_' + si, { width: 0.18, height: 1.15, depth: 1.72 }, scene);
+          sidePlate.position.set(sx, -0.34, 2.26);
+          sidePlate.parent = bladePivot;
+          sidePlate.material = bucketMat;
+        });
+
+        const bLip = BABYLON.MeshBuilder.CreateBox('bLip', { width: 4.24, height: 0.18, depth: 0.44 }, scene);
+        bLip.position.set(0, -0.92, 3.16);
+        bLip.parent = bladePivot;
+        bLip.material = steel;
+
+        for (let ti = 0; ti < 6; ti++) {
+          const tx = -1.75 + ti * 0.7;
+          const tooth = BABYLON.MeshBuilder.CreateBox('bTooth_' + ti, { width: 0.16, height: 0.14, depth: 0.42 }, scene);
+          tooth.position.set(tx, -0.94, 3.44);
+          tooth.rotation.x = 0.08;
+          tooth.parent = bladePivot;
+          tooth.material = steel;
+        }
+
+        bucketCargo = new BABYLON.TransformNode('bucketCargo', scene);
+        bucketCargo.parent = bladePivot;
+        const m1 = BABYLON.MeshBuilder.CreatePolyhedron('bc1', { type: 1, size: 1.32 }, scene);
+        m1.position.set(0, -0.25, 2.38);
+        m1.scaling.set(1.32, 0.62, 1.0);
+        m1.parent = bucketCargo;
+        m1.material = makePBR('bcMat', '#7c502b', 0.96, 0.02);
+        bucketCargo.setEnabled(false);
+
+        vehicleState.y = getGroundY(vehicleState.x, vehicleState.z, 0);
+        loaderRoot.position.set(vehicleState.x, vehicleState.y, vehicleState.z);
+        loaderRoot.rotation.y = vehicleState.rotationY;
+      }
+
+      function buildCharacter() {
+        charRoot = new BABYLON.TransformNode('charRoot', scene);
+        charBody = new BABYLON.TransformNode('charBody', scene);
+        charBody.parent = charRoot;
+
+        const shirt = makePBR('cShirt', '#f97316', 0.7, 0.05);
+        const pants = makePBR('cPants', '#1e3a8a', 0.85, 0.05);
+        const skin = makePBR('cSkin', '#f1c27d', 0.65, 0.05);
+        const helm = makePBR('cHelm', '#fef08a', 0.35, 0.1);
+
+        const torso = BABYLON.MeshBuilder.CreateBox('ct', { width: 0.62, height: 0.82, depth: 0.38 }, scene);
+        torso.position.y = 1.18;
+        torso.parent = charBody;
+        torso.material = shirt;
+
+        const head = BABYLON.MeshBuilder.CreateSphere('ch', { diameter: 0.48 }, scene);
+        head.position.y = 1.82;
+        head.parent = charBody;
+        head.material = skin;
+
+        const hCap = BABYLON.MeshBuilder.CreateSphere('cc', { diameter: 0.54 }, scene);
+        hCap.position.y = 1.9;
+        hCap.scaling.y = 0.55;
+        hCap.parent = charBody;
+        hCap.material = helm;
+
+        charLegL = BABYLON.MeshBuilder.CreateBox('clL', { width: 0.24, height: 0.78, depth: 0.26 }, scene);
+        charLegL.position.set(-0.17, 0.39, 0);
+        charLegL.parent = charBody;
+        charLegL.material = pants;
+        charLegR = charLegL.clone('clR');
+        charLegR.position.x = 0.17;
+
+        charArmL = BABYLON.MeshBuilder.CreateBox('caL', { width: 0.2, height: 0.68, depth: 0.22 }, scene);
+        charArmL.position.set(-0.44, 1.22, 0);
+        charArmL.parent = charBody;
+        charArmL.material = shirt;
+        charArmR = charArmL.clone('caR');
+        charArmR.position.x = 0.44;
+
+        charRoot.setEnabled(false);
+      }
+
+      function spawnDirtPiles(count) {
+        const dMat = makePBR('dpDirt', '#7c4f28', 0.96, 0.02);
+        const gMat = makePBR('dpGravel', '#64748b', 0.92, 0.06);
+
+        for (let i = 0; i < count; i++) {
+          const isGravel = Math.random() < 0.35;
+          const size = isGravel ? 0.75 + Math.random() * 0.2 : 0.6 + Math.random() * 0.25;
+          const mesh = BABYLON.MeshBuilder.CreatePolyhedron('pile_' + Math.random().toString(36).slice(2), { type: 1, size: size }, scene);
+          mesh.material = isGravel ? gMat : dMat;
+
+          const spot = Math.random();
+          let px, pz;
+          if (spot < 0.65) {
+            px = quarryCenter.x + (Math.random() - 0.5) * 32;
+            pz = quarryCenter.z + (Math.random() - 0.5) * 28;
+          } else {
+            px = -8 + (Math.random() - 0.5) * 22;
+            pz = 22 + (Math.random() - 0.5) * 18;
+          }
+
+          mesh.scaling.set(1.12, 0.72, 1.05);
+          mesh.position.set(px, getGroundY(px, pz, size * 0.42), pz);
+          mesh.rotation.y = Math.random() * Math.PI * 2;
+          shadowGenerator.addShadowCaster(mesh);
+          dirtPiles.push({ mesh: mesh, baseSize: size, radius: size * 1.1, vx: 0, vz: 0, value: isGravel ? 150 : 100, isGravel: isGravel });
+        }
+      }
+
+      function spawnBurst(x, y, z, colorHex, count) {
+        const m = makePBR('pt_' + colorHex, colorHex, 0.85, 0.05);
+        for (let i = 0; i < count; i++) {
+          const b = BABYLON.MeshBuilder.CreateBox('p_' + Math.random(), { size: 0.24 }, scene);
+          b.position.set(x, y, z);
+          b.material = m;
+          const a = Math.random() * Math.PI * 2;
+          const sp = 2 + Math.random() * 4.5;
+          particles.push({ mesh: b, vx: Math.cos(a) * sp, vy: 3 + Math.random() * 4, vz: Math.sin(a) * sp, life: 0.65 + Math.random() * 0.3 });
+        }
+      }
+
+      function showCashPopup(amount, label) {
+        const container = document.getElementById('popup-container');
+        if (!container) return;
+        const el = document.createElement('div');
+        el.className = 'cash-popup absolute top-1/2 left-1/2 hud-title text-xl sm:text-2xl text-emerald-400 drop-shadow-[0_3px_8px_rgba(0,0,0,0.9)] whitespace-nowrap';
+        el.textContent = '+R$ ' + Math.round(amount) + (label ? ' (' + label + ')' : '');
+        container.appendChild(el);
+        setTimeout(function () { el.remove(); }, 1180);
+      }
+
+      function showToast(text) {
+        const t = document.getElementById('toast-msg');
+        if (!t) return;
+        t.textContent = text;
+        t.style.opacity = '1';
+        setTimeout(function () { t.style.opacity = '0'; }, 1650);
+      }
+
+      function resolveCollisions(x, z, radius, avoidLoader) {
+        let nx = clamp(x, -480, 480);
+        let nz = clamp(z, -480, 480);
+        let hit = false;
+        for (let i = 0; i < colliders.length; i++) {
+          const c = colliders[i];
+          const dx = nx - c.x;
+          const dz = nz - c.z;
+          const d = Math.hypot(dx, dz);
+          const minD = radius + c.radius;
+          if (d < minD && d > 0.001) {
+            nx = c.x + (dx / d) * minD;
+            nz = c.z + (dz / d) * minD;
+            hit = true;
+          }
+        }
+        if (avoidLoader) {
+          const dx = nx - vehicleState.x;
+          const dz = nz - vehicleState.z;
+          const d = Math.hypot(dx, dz);
+          const minD = radius + 2.55;
+          if (d < minD && d > 0.001) {
+            nx = vehicleState.x + (dx / d) * minD;
+            nz = vehicleState.z + (dz / d) * minD;
+            hit = true;
+          }
+        }
+        return { x: nx, z: nz, hit: hit };
+      }
+
+      function advanceContract(amount) {
+        contractState.progress += amount;
+        if (contractState.progress >= contractState.target) {
+          cash += contractState.reward;
+          showCashPopup(contractState.reward, 'CONTRATO #' + contractState.tier);
+          audio.upgrade();
+          contractState.tier += 1;
+          contractState.progress = 0;
+          contractState.target = Math.round(contractState.target * 1.35);
+          contractState.reward = Math.round(contractState.reward * 1.45);
+          saveProgress();
+        }
+        syncBuildingVisuals();
+      }
+
+      function syncBuildingVisuals() {
+        const count = getBuildingFloorsCount();
+        buildingFloors.forEach(function (f, i) { f.setEnabled(i < count); });
+        if (buildingRoof) {
+          buildingRoof.setEnabled(count >= 2);
+          buildingRoof.position.y = Math.max(2, count) * 3.1 + 0.45;
+        }
+        const el = document.getElementById('hud-building');
+        if (el) el.textContent = 'Andar ' + count + '/' + MAX_BUILDING_FLOORS;
+      }
+
+      function updateHUD() {
+        const cashStr = 'R$ ' + Math.round(cash).toLocaleString('pt-BR');
+        const cEl = document.getElementById('hud-cash');
+        const pEl = document.getElementById('panel-cash');
+        const sEl = document.getElementById('shop-cash');
+        if (cEl) cEl.textContent = cashStr;
+        if (pEl) pEl.textContent = cashStr;
+        if (sEl) sEl.textContent = cashStr;
+
+        const bucketStr = vehicleState.bucketLoad + '/' + getBucketCapacity();
+        const bEl = document.getElementById('hud-bucket');
+        const btEl = document.getElementById('hud-bucket-top');
+        if (bEl) bEl.textContent = bucketStr;
+        if (btEl) btEl.textContent = bucketStr;
+
+        const loadsEl = document.getElementById('hud-loads');
+        if (loadsEl) loadsEl.textContent = loadsDelivered;
+        const clEl = document.getElementById('hud-contract-lbl');
+        const cvEl = document.getElementById('hud-contract');
+        if (clEl) clEl.textContent = 'Contrato #' + contractState.tier;
+        if (cvEl) cvEl.textContent = contractState.progress + '/' + contractState.target;
+
+        const trEl = document.getElementById('hud-truck');
+        if (trEl) {
+          trEl.textContent = truckState.state === 'waiting'
+            ? truckState.load + '/' + truckState.maxLoad
+            : truckState.state === 'leaving' ? 'SAINDO' : 'A CAMINHO';
+        }
+
+        const pct = Math.round(clamp((fuel / maxFuel) * 100, 0, 100));
+        const fp = document.getElementById('hud-fuel-pct');
+        const ft = document.getElementById('hud-fuel-top');
+        const fb = document.getElementById('hud-fuel-bar');
+        const fw = document.getElementById('hud-fuel-warn');
+        const fwp = document.getElementById('hud-fuel-warn-pct');
+        if (fp) fp.textContent = pct + '%';
+        if (ft) ft.textContent = pct + '%';
+        if (fb) {
+          fb.style.width = pct + '%';
+          fb.className = 'h-full transition-all duration-150 ' + (pct > 35 ? 'bg-emerald-400' : pct > 15 ? 'bg-amber-400' : 'bg-rose-500');
+        }
+        if (fw && fwp) {
+          if (pct <= 25) {
+            fwp.textContent = pct + '%';
+            fw.classList.remove('hidden');
+            fw.classList.add('inline-flex');
+          } else {
+            fw.classList.add('hidden');
+            fw.classList.remove('inline-flex');
+          }
+        }
+
+        if (bucketCargo) {
+          bucketCargo.setEnabled(vehicleState.bucketLoad > 0);
+          const sc = 0.45 + (vehicleState.bucketLoad / Math.max(1, getBucketCapacity())) * 0.6;
+          bucketCargo.scaling.set(1, sc, 1);
+        }
+        if (truckCargo) {
+          truckCargo.setEnabled(truckState.load > 0);
+          const ts = 0.25 + (truckState.load / truckState.maxLoad) * 0.85;
+          truckCargo.scaling.set(1, ts, 1);
+        }
+        syncBuildingVisuals();
+      }
+
+      function updateShopUI() {
+        ['engine', 'bucket', 'value'].forEach(function (k) {
+          const cost = getUpgradeCost(k);
+          const lv = document.getElementById('lvl-' + k);
+          const bt = document.getElementById('buy-' + k);
+          if (lv) lv.textContent = 'Nv.' + upgrades[k];
+          if (bt) {
+            bt.textContent = 'R$ ' + cost;
+            bt.disabled = cash < cost;
+            bt.style.opacity = cash < cost ? '0.55' : '1';
+          }
+        });
+      }
+
+      function applyTimeOfDay(t) {
+        timeOfDay = t;
+        const elev = Math.sin((t - 0.25) * Math.PI * 2);
+        const isNight = elev < 0.08;
+        const isSunset = !isNight && elev < 0.35;
+
+        if (isNight) {
+          scene.clearColor = new BABYLON.Color4(0.06, 0.09, 0.16, 1);
+        } else if (isSunset) {
+          scene.clearColor = new BABYLON.Color4(0.88, 0.48, 0.37, 1);
+        } else {
+          scene.clearColor = new BABYLON.Color4(0.56, 0.76, 0.90, 1);
+        }
+        scene.fogColor = new BABYLON.Color3(scene.clearColor.r, scene.clearColor.g, scene.clearColor.b);
+        hemiLight.intensity = isNight ? 0.38 : isSunset ? 0.75 : 0.98;
+        dirLight.intensity = isNight ? 0.25 : isSunset ? 1.15 : 1.72;
+
+        if (sunMesh) {
+          const angle = (t - 0.25) * Math.PI * 2;
+          sunMesh.position.set(Math.cos(angle) * 420, Math.max(35, Math.sin(angle) * 380), 240);
+        }
+        if (headLightL && headLightR) {
+          headLightL.intensity = isNight ? 5.0 : 0;
+          headLightR.intensity = isNight ? 5.0 : 0;
+        }
+
+        const label = isNight ? 'Noite' : isSunset ? 'Entardecer' : 'Dia';
+        const icon = isNight ? '🌙' : isSunset ? '🌇' : '☀️';
+        const lbl = document.getElementById('lbl-time');
+        const ti = document.getElementById('time-icon');
+        const tl = document.getElementById('time-label');
+        if (lbl) lbl.textContent = label;
+        if (ti) ti.textContent = icon;
+        if (tl) tl.textContent = label;
+      }
+
+      function toggleExitVehicle() {
+        const bWrap = document.getElementById('blade-controls-wrap');
+        const fWrap = document.getElementById('foot-controls-wrap');
+        const exIcon = document.getElementById('exit-icon');
+        const exLbl = document.getElementById('exit-label');
+
+        if (!isOnFoot) {
+          const rx = Math.cos(vehicleState.rotationY) * 3.6;
+          const rz = -Math.sin(vehicleState.rotationY) * 3.6;
+          const res = resolveCollisions(vehicleState.x + rx, vehicleState.z + rz, 0.65, true);
+          charState.x = res.x;
+          charState.z = res.z;
+          charState.y = getGroundY(res.x, res.z, 0);
+          charState.vx = 0;
+          charState.vy = 0;
+          charState.vz = 0;
+          charState.rotationY = vehicleState.rotationY;
+          charState.grounded = true;
+          isOnFoot = true;
+          firstPersonCam = false;
+          if (driverMesh) driverMesh.setEnabled(false);
+          if (charRoot) {
+            charRoot.position.set(charState.x, charState.y, charState.z);
+            charRoot.rotation.y = charState.rotationY;
+            charRoot.setEnabled(true);
+          }
+          if (bWrap) bWrap.classList.add('hidden');
+          if (fWrap) { fWrap.classList.remove('hidden'); fWrap.classList.add('flex'); }
+          if (exIcon) exIcon.textContent = '🚜';
+          if (exLbl) exLbl.textContent = 'Entrar';
+          showToast('Modo a pé ativado!');
+        } else {
+          const dist = Math.hypot(charState.x - vehicleState.x, charState.z - vehicleState.z);
+          if (dist > 8.5) {
+            showToast('Aproxime-se do trator para entrar!');
+            return;
+          }
+          isOnFoot = false;
+          input.jump = false;
+          input.sprint = false;
+          if (charRoot) charRoot.setEnabled(false);
+          if (driverMesh) driverMesh.setEnabled(true);
+          if (fWrap) { fWrap.classList.add('hidden'); fWrap.classList.remove('flex'); }
+          if (bWrap) bWrap.classList.remove('hidden');
+          if (exIcon) exIcon.textContent = '🚶';
+          if (exLbl) exLbl.textContent = 'Sair';
+          showToast('Você entrou no trator!');
+        }
+      }
+
+      function updateVehicle(dt) {
+        const dirX = Math.sin(vehicleState.rotationY);
+        const dirZ = Math.cos(vehicleState.rotationY);
+        const rightX = Math.cos(vehicleState.rotationY);
+        const rightZ = -Math.sin(vehicleState.rotationY);
+
+        const hF = getGroundY(vehicleState.x + dirX * 2.1, vehicleState.z + dirZ * 2.1, 0);
+        const hB = getGroundY(vehicleState.x - dirX * 2.1, vehicleState.z - dirZ * 2.1, 0);
+        const hR = getGroundY(vehicleState.x + rightX * 1.5, vehicleState.z + rightZ * 1.5, 0);
+        const hL = getGroundY(vehicleState.x - rightX * 1.5, vehicleState.z - rightZ * 1.5, 0);
+
+        const slopeFwd = clamp((hF - hB) / 4.2, -0.45, 0.45);
+        const targetPitch = clamp(-Math.atan2(hF - hB, 4.2), -MAX_PITCH_RAD, MAX_PITCH_RAD);
+        const targetRoll = clamp(Math.atan2(hR - hL, 3.0), -MAX_ROLL_RAD, MAX_ROLL_RAD);
+        terrainPitch = lerp(terrainPitch, targetPitch, 10 * dt);
+        terrainRoll = lerp(terrainRoll, targetRoll, 10 * dt);
+
+        const inMud = isInMudZone(vehicleState.x, vehicleState.z);
+        const mudMult = inMud ? 0.62 : 1.0;
+        const climbPenalty = slopeFwd > 0.05 ? Math.max(0.5, 1.0 - slopeFwd * 0.85) : 1.0;
+        const hasFuel = fuel > 0.2;
+        const maxSpd = getMaxSpeed() * (hasFuel ? 1.0 : 0.25) * mudMult * climbPenalty;
+
+        if (input.forward) {
+          vehicleState.speed = Math.min(vehicleState.speed + 20 * mudMult * dt, maxSpd);
+        } else if (input.backward) {
+          vehicleState.speed = Math.max(vehicleState.speed - 20 * mudMult * dt, -maxSpd * 0.6);
+        } else {
+          vehicleState.speed *= Math.pow(0.08, dt);
+          if (Math.abs(vehicleState.speed) < 0.06) vehicleState.speed = 0;
+        }
+
+        const turnIn = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+        steerAngle = lerp(steerAngle, turnIn * 0.4, 10 * dt);
+        frontWheelPivots.forEach(function (p) { p.rotation.y = steerAngle; });
+        if (turnIn !== 0) {
+          const rev = (controlMode === 'ackermann' && vehicleState.speed < -0.2) ? -1 : 1;
+          vehicleState.rotationY += turnIn * vehicleState.turnSpeed * rev * dt;
+        }
+
+        const res = resolveCollisions(vehicleState.x + dirX * vehicleState.speed * dt, vehicleState.z + dirZ * vehicleState.speed * dt, 2.3, false);
+        if (res.hit) vehicleState.speed *= 0.25;
+        vehicleState.x = res.x;
+        vehicleState.z = res.z;
+        vehicleState.y = getGroundY(vehicleState.x, vehicleState.z, 0);
+
+        loaderRoot.position.set(vehicleState.x, vehicleState.y, vehicleState.z);
+        loaderRoot.rotation.set(terrainPitch, vehicleState.rotationY, terrainRoll);
+
+        const wRot = (vehicleState.speed * dt) / 0.95;
+        wheelMeshes.forEach(function (w) { w.rotation.x += wRot; });
+
+        if ((Math.abs(vehicleState.speed) > 0.3 || input.bladeUp || input.bladeDown) && fuel > 0) {
+          fuel = Math.max(0, fuel - (0.38 + Math.abs(vehicleState.speed) * 0.05) * dt);
+          updateHUD();
+        }
+
+        audio.update(hasFuel ? Math.abs(vehicleState.speed) / Math.max(1, maxSpd) : 0, input.bladeUp || input.bladeDown || input.dumpDirt, vehicleState.speed < -0.8, dt);
+
+        if (input.bladeUp) vehicleState.bladeTarget = Math.min(vehicleState.bladeTarget + 1.4 * dt, 0.95);
+        if (input.bladeDown) vehicleState.bladeTarget = Math.max(vehicleState.bladeTarget - 1.4 * dt, 0.0);
+        vehicleState.bladeAngle = lerp(vehicleState.bladeAngle, vehicleState.bladeTarget, 12 * dt);
+        bladePivot.rotation.x = -vehicleState.bladeAngle;
+
+        const bladeX = vehicleState.x + dirX * 3.6;
+        const bladeZ = vehicleState.z + dirZ * 3.6;
+        const cap = getBucketCapacity();
+
+        if (input.levelGround) {
+          levelTerrainAround(bladeX, bladeZ, vehicleState.y, 12.0);
+        }
+
+        if (vehicleState.bladeAngle < 0.5 && Math.abs(vehicleState.speed) > 1.0 && !isStrictlyFlatZone(bladeX, bladeZ)) {
+          if (deformTerrain(bladeX, bladeZ, 12.5, -0.10 * dt * 6)) {
+            digAccum += dt;
+            if (digAccum >= 0.85) {
+              digAccum = 0;
+              if (vehicleState.bucketLoad < cap) {
+                vehicleState.bucketLoad += 1;
+                audio.tone(135, 0.1, 'square', 0.04);
+                updateHUD();
+              }
+            }
+          }
+        }
+
+        const inDrop = Math.abs(vehicleState.x - dropZoneBounds.x) < dropZoneBounds.width * 0.72 &&
+                       Math.abs(vehicleState.z - dropZoneBounds.z) < dropZoneBounds.depth * 0.72;
+
+        if (inDrop && vehicleState.bucketLoad > 0 && (vehicleState.bladeAngle > 0.45 || input.dumpDirt)) {
+          const bonus = truckState.state === 'waiting' ? 1.35 : 1.0;
+          const gain = vehicleState.bucketLoad * 125 * getValueMultiplier() * bonus;
+          cash += gain;
+          loadsDelivered += vehicleState.bucketLoad;
+          advanceContract(vehicleState.bucketLoad);
+          if (truckState.state === 'waiting') {
+            truckState.load = Math.min(truckState.maxLoad, truckState.load + vehicleState.bucketLoad);
+          }
+          spawnBurst(bladeX, vehicleState.y + 1.4, bladeZ, '#fbbf24', 12);
+          showCashPopup(gain, bonus > 1 ? 'CAÇAMBA +35%' : '');
+          audio.deliver();
+          vehicleState.bucketLoad = 0;
+          updateHUD();
+          saveProgress();
+        } else if (!inDrop && input.dumpDirt && vehicleState.bucketLoad > 0 && !isStrictlyFlatZone(bladeX, bladeZ)) {
+          if (deformTerrain(bladeX, bladeZ, 13.0, 0.16 * dt * 6)) {
+            dumpAccum += dt;
+            if (dumpAccum >= 0.45) {
+              dumpAccum = 0;
+              vehicleState.bucketLoad = Math.max(0, vehicleState.bucketLoad - 1);
+              updateHUD();
+            }
+          }
+        }
+
+        const spEl = document.getElementById('hud-speed');
+        const blEl = document.getElementById('hud-blade');
+        if (spEl) spEl.textContent = Math.round(Math.abs(vehicleState.speed) * 2.2) + ' km/h';
+        if (blEl) blEl.textContent = vehicleState.bladeAngle < 0.5 ? 'BAIXA (ESCV.)' : 'ALTA (TRANSP.)';
+      }
+
+      function updateCharacter(dt) {
+        const fwd = (input.forward ? 1 : 0) - (input.backward ? 1 : 0);
+        const side = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+
+        const toCamX = camera.position.x - charState.x;
+        const toCamZ = camera.position.z - charState.z;
+        const len = Math.hypot(toCamX, toCamZ) || 1;
+        const camFwdX = -toCamX / len;
+        const camFwdZ = -toCamZ / len;
+        const camRightX = -camFwdZ;
+        const camRightZ = camFwdX;
+
+        let wx = camFwdX * fwd + camRightX * side;
+        let wz = camFwdZ * fwd + camRightZ * side;
+        const wl = Math.hypot(wx, wz);
+        if (wl > 0.01) { wx /= wl; wz /= wl; }
+
+        const maxSpd = input.sprint ? 11.0 : 6.6;
+        if (wl > 0.01) {
+          charState.vx = lerp(charState.vx, wx * maxSpd, 10 * dt);
+          charState.vz = lerp(charState.vz, wz * maxSpd, 10 * dt);
+        } else {
+          charState.vx *= Math.exp(-10 * dt);
+          charState.vz *= Math.exp(-10 * dt);
+        }
+
+        const res = resolveCollisions(charState.x + charState.vx * dt, charState.z + charState.vz * dt, 0.65, true);
+        charState.x = res.x;
+        charState.z = res.z;
+        charState.speed = Math.hypot(charState.vx, charState.vz);
+
+        if (charState.speed > 0.35) {
+          charState.rotationY = lerpAngle(charState.rotationY, Math.atan2(charState.vx, charState.vz), 12 * dt);
+        }
+
+        if (input.jump && charState.grounded) {
+          charState.vy = 9.0;
+          charState.grounded = false;
+          audio.tone(320, 0.09, 'sine', 0.04);
+        }
+        charState.vy -= 24.0 * dt;
+        charState.y += charState.vy * dt;
+
+        const groundY = getGroundY(charState.x, charState.z, 0);
+        if (charState.y <= groundY) {
+          charState.y = groundY;
+          charState.vy = 0;
+          charState.grounded = true;
+        }
+
+        charRoot.position.set(charState.x, charState.y, charState.z);
+        charRoot.rotation.y = charState.rotationY;
+
+        if (!charState.grounded) {
+          charLegL.rotation.x = -0.5;
+          charLegR.rotation.x = 0.35;
+          charArmL.rotation.x = -1.0;
+          charArmR.rotation.x = -1.0;
+        } else if (charState.speed > 0.35) {
+          charState.walkPhase += dt * (4.5 + charState.speed * 1.4);
+          const s = Math.sin(charState.walkPhase) * 0.65;
+          charLegL.rotation.x = s;
+          charLegR.rotation.x = -s;
+          charArmL.rotation.x = -s * 0.75;
+          charArmR.rotation.x = s * 0.75;
+        } else {
+          charState.idlePhase += dt * 2.2;
+          charLegL.rotation.x = lerp(charLegL.rotation.x, 0, 10 * dt);
+          charLegR.rotation.x = lerp(charLegR.rotation.x, 0, 10 * dt);
+          charArmL.rotation.x = Math.sin(charState.idlePhase) * 0.04;
+          charArmR.rotation.x = -Math.sin(charState.idlePhase) * 0.04;
+        }
+      }
+
+      function updateDumpTruck(dt) {
+        const dockX = dropZoneBounds.x + 12.5;
+        const spd = 11;
+        if (truckState.state === 'arriving') {
+          const dx = dockX - truckState.x;
+          truckState.rotationY = -Math.PI / 2;
+          if (Math.abs(dx) > 0.6) truckState.x += Math.sign(dx) * spd * dt;
+          else { truckState.x = dockX; truckState.state = 'waiting'; truckState.load = 0; updateHUD(); }
+        } else if (truckState.state === 'waiting') {
+          if (truckState.load >= truckState.maxLoad) {
+            truckState.timer += dt;
+            if (truckState.timer > 1.2) {
+              truckState.state = 'leaving';
+              truckState.timer = 0;
+              showToast('Caminhão caçamba partiu!');
+            }
+          }
+        } else if (truckState.state === 'leaving') {
+          truckState.rotationY = Math.PI / 2;
+          truckState.x += spd * dt;
+          if (truckState.x > 82) { truckState.state = 'returning'; truckState.timer = 4.0; }
+        } else if (truckState.state === 'returning') {
+          truckState.timer -= dt;
+          if (truckState.timer <= 0) { truckState.x = 82; truckState.load = 0; truckState.state = 'arriving'; }
+        }
+
+        truckRoot.position.set(truckState.x, getGroundY(truckState.x, truckState.z, 0), truckState.z);
+        truckRoot.rotation.y = truckState.rotationY;
+      }
+
+      function updateDirtPhysics(dt) {
+        const dirX = Math.sin(vehicleState.rotationY);
+        const dirZ = Math.cos(vehicleState.rotationY);
+        const bladeX = vehicleState.x + dirX * 3.5;
+        const bladeZ = vehicleState.z + dirZ * 3.5;
+        const bladeLow = vehicleState.bladeAngle < 0.52;
+        const cap = getBucketCapacity();
+
+        for (let i = dirtPiles.length - 1; i >= 0; i--) {
+          const p = dirtPiles[i];
+          const pos = p.mesh.position;
+
+          if (!isOnFoot && bladeLow && Math.hypot(pos.x - bladeX, pos.z - bladeZ) < 3.2 + p.radius * 0.6) {
+            if (vehicleState.bucketLoad < cap) {
+              vehicleState.bucketLoad += 1;
+              spawnBurst(pos.x, pos.y + 0.5, pos.z, p.isGravel ? '#94a3b8' : '#b45309', 6);
+              audio.tone(135, 0.09, 'square', 0.04);
+              p.mesh.dispose();
+              dirtPiles.splice(i, 1);
+              updateHUD();
+              continue;
+            } else {
+              const push = Math.max(Math.abs(vehicleState.speed) * 1.15, 3.0);
+              p.vx = dirX * push;
+              p.vz = dirZ * push;
+            }
+          }
+
+          p.vx *= Math.exp(-6 * dt);
+          p.vz *= Math.exp(-6 * dt);
+          const nx = clamp(pos.x + p.vx * dt, -480, 480);
+          const nz = clamp(pos.z + p.vz * dt, -480, 480);
+          pos.set(nx, getGroundY(nx, nz, p.baseSize * 0.42), nz);
+
+          const inX = Math.abs(pos.x - dropZoneBounds.x) < dropZoneBounds.width / 2;
+          const inZ = Math.abs(pos.z - dropZoneBounds.z) < dropZoneBounds.depth / 2;
+          if (inX && inZ) {
+            const gain = p.value * getValueMultiplier();
+            cash += gain;
+            loadsDelivered += 1;
+            advanceContract(1);
+            showCashPopup(gain, '');
+            audio.deliver();
+            p.mesh.dispose();
+            dirtPiles.splice(i, 1);
+            updateHUD();
+            saveProgress();
+          }
+        }
+
+        if (dirtPiles.length < 12) spawnDirtPiles(12);
+      }
+
+      function updateParticles(dt) {
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.life -= dt;
+          if (p.life <= 0) {
+            p.mesh.dispose();
+            particles.splice(i, 1);
+            continue;
+          }
+          p.vy -= 12 * dt;
+          p.mesh.position.x += p.vx * dt;
+          p.mesh.position.y += p.vy * dt;
+          p.mesh.position.z += p.vz * dt;
+          p.mesh.scaling.setAll(Math.max(0.1, p.life));
+        }
+      }
+
+      function updateFuelStation(dt) {
+        if (fuelRing) {
+          const s = 1 + Math.sin(performance.now() * 0.005) * 0.05;
+          fuelRing.scaling.set(s, 1, s);
+        }
+        refuelCooldown = Math.max(0, refuelCooldown - dt);
+        const dist = Math.hypot(vehicleState.x - fuelStationPos.x, vehicleState.z - fuelStationPos.z);
+        if (dist < 5.6 && fuel < maxFuel - 0.5) {
+          fuel = Math.min(maxFuel, fuel + 24 * dt);
+          updateHUD();
+          if (refuelCooldown <= 0) {
+            audio.tone(760, 0.07, 'sine', 0.035);
+            refuelCooldown = 0.35;
+          }
+        }
+      }
+
+      function updatePromptBadge() {
+        const badge = document.getElementById('prompt-badge');
+        if (!badge) return;
+        if (isOnFoot && Math.hypot(charState.x - vehicleState.x, charState.z - vehicleState.z) < 8.5) {
+          badge.textContent = '[F] Entrar no trator';
+          badge.classList.remove('hidden');
+          return;
+        }
+        if (!isOnFoot && Math.hypot(vehicleState.x - fuelStationPos.x, vehicleState.z - fuelStationPos.z) < 5.8 && fuel < maxFuel - 1) {
+          badge.textContent = '⛽ Reabastecendo diesel...';
+          badge.classList.remove('hidden');
+          return;
+        }
+        if (!isOnFoot && isInMudZone(vehicleState.x, vehicleState.z)) {
+          badge.textContent = '💧 Zona de Lama — Tração reduzida';
+          badge.classList.remove('hidden');
+          return;
+        }
+        badge.classList.add('hidden');
+      }
+
+      function updateDiagnosticsHUD() {
+        const panel = document.getElementById('status-panel');
+        if (!panel || panel.classList.contains('hidden')) return;
+        const ax = isOnFoot ? charState.x : vehicleState.x;
+        const az = isOnFoot ? charState.z : vehicleState.z;
+        const ay = getGroundY(ax, az, 0);
+        const fEl = document.getElementById('diag-fps');
+        const aEl = document.getElementById('diag-alt');
+        const sEl = document.getElementById('diag-soil');
+        if (fEl) fEl.textContent = currentFps;
+        if (aEl) aEl.textContent = ay.toFixed(1) + 'm';
+        if (sEl) {
+          sEl.textContent = isInMudZone(ax, az) ? 'LAMA' : (isStrictlyFlatZone(ax, az) ? 'PLANO' : (ay > 10 ? 'ROCHA' : 'COLINA'));
+        }
+      }
+
+      function updateCamera(dt) {
+        if (firstPersonCam && !isOnFoot) {
+          const dX = Math.sin(vehicleState.rotationY);
+          const dZ = Math.cos(vehicleState.rotationY);
+          camera.position.set(vehicleState.x + dX * 0.45, vehicleState.y + 3.25, vehicleState.z + dZ * 0.45);
+          camera.setTarget(new BABYLON.Vector3(vehicleState.x + dX * 14, vehicleState.y + 2.1, vehicleState.z + dZ * 14));
+          return;
+        }
+
+        const tgt = isOnFoot
+          ? new BABYLON.Vector3(charState.x, charState.y + 1.5, charState.z)
+          : new BABYLON.Vector3(vehicleState.x, vehicleState.y + 2.0, vehicleState.z);
+        if (!camState.lookTarget) camState.lookTarget = tgt.clone();
+        BABYLON.Vector3.LerpToRef(camState.lookTarget, tgt, 1 - Math.exp(-10 * dt), camState.lookTarget);
+
+        const horiz = Math.cos(camState.pitch) * camState.distance;
+        const ox = Math.sin(camState.yaw) * horiz;
+        const oy = Math.sin(camState.pitch) * camState.distance;
+        const oz = Math.cos(camState.yaw) * horiz;
+        const cx = camState.lookTarget.x + ox;
+        const cz = camState.lookTarget.z + oz;
+        const cy = Math.max(camState.lookTarget.y + oy, getGroundY(cx, cz, 1.8));
+        camera.position.set(cx, cy, cz);
+        camera.setTarget(camState.lookTarget);
+      }
+
+      function drawMinimap() {
+        const w = minimapCanvas.width;
+        const h = minimapCanvas.height;
+        const ctx = minimapCtx;
+        ctx.fillStyle = '#29221c';
+        ctx.fillRect(0, 0, w, h);
+
+        const viewSize = 360;
+        const scale = w / viewSize;
+        const cx = isOnFoot ? charState.x : vehicleState.x;
+        const cz = isOnFoot ? charState.z : vehicleState.z;
+        const toX = function (wx) { return w / 2 + (wx - cx) * scale; };
+        const toY = function (wz) { return h / 2 + (wz - cz) * scale; };
+
+        mudZones.forEach(function (mz) {
+          ctx.fillStyle = 'rgba(69, 43, 24, 0.85)';
+          ctx.beginPath();
+          ctx.arc(toX(mz.x), toY(mz.z), Math.max(2, mz.radius * scale), 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(toX(-MAP_HALF), toY(-7), MAP_SIZE * scale, Math.max(2, 14 * scale));
+        ctx.fillRect(toX(-7), toY(-MAP_HALF), Math.max(2, 14 * scale), MAP_SIZE * scale);
+
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillRect(toX(dropZoneBounds.x - dropZoneBounds.width / 2), toY(dropZoneBounds.z - dropZoneBounds.depth / 2), dropZoneBounds.width * scale, dropZoneBounds.depth * scale);
+
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.arc(toX(fuelStationPos.x), toY(fuelStationPos.z), 3, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#fb923c';
+        ctx.fillRect(toX(buildingPos.x) - 3, toY(buildingPos.z) - 3, 6, 6);
+
+        dirtPiles.forEach(function (p) {
+          ctx.fillStyle = p.isGravel ? '#94a3b8' : '#b45309';
+          ctx.beginPath();
+          ctx.arc(toX(p.mesh.position.x), toY(p.mesh.position.z), 1.8, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        ctx.save();
+        ctx.translate(w / 2, h / 2);
+        ctx.rotate(-(isOnFoot ? charState.rotationY : vehicleState.rotationY) + Math.PI);
+        ctx.fillStyle = '#22c55e';
+        ctx.beginPath();
+        ctx.moveTo(0, -5);
+        ctx.lineTo(4, 4);
+        ctx.lineTo(-4, 4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function setupControls() {
+        const bindHold = function (id, key) {
+          const btn = document.getElementById(id);
+          if (!btn) return;
+          const start = function (e) { e.preventDefault(); e.stopPropagation(); audio.unlock(); input[key] = true; btn.classList.add('active'); };
+          const end = function (e) { e.preventDefault(); e.stopPropagation(); input[key] = false; btn.classList.remove('active'); };
+          btn.addEventListener('pointerdown', start);
+          btn.addEventListener('pointerup', end);
+          btn.addEventListener('pointerleave', end);
+          btn.addEventListener('pointercancel', end);
+        };
+
+        bindHold('btn-forward', 'forward');
+        bindHold('btn-backward', 'backward');
+        bindHold('btn-left', 'left');
+        bindHold('btn-right', 'right');
+        bindHold('btn-blade-up', 'bladeUp');
+        bindHold('btn-blade-down', 'bladeDown');
+        bindHold('btn-dump-dirt', 'dumpDirt');
+        bindHold('btn-level', 'levelGround');
+        bindHold('btn-jump', 'jump');
+        bindHold('btn-sprint', 'sprint');
+
+        document.getElementById('btn-horn').addEventListener('pointerdown', function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          audio.unlock();
+          audio.horn();
+          showToast('Bii-biii!');
+        });
+
+        const statusPanel = document.getElementById('status-panel');
+        document.getElementById('btn-status-menu').addEventListener('click', function () { statusPanel.classList.toggle('hidden'); });
+        document.getElementById('btn-close-status').addEventListener('click', function () { statusPanel.classList.add('hidden'); });
+        document.getElementById('btn-status-reset-terrain').addEventListener('click', resetTerrain);
+
+        const shopModal = document.getElementById('shop-modal');
+        document.getElementById('btn-shop').addEventListener('click', function () { updateShopUI(); shopModal.classList.remove('hidden'); });
+        document.getElementById('btn-close-shop').addEventListener('click', function () { shopModal.classList.add('hidden'); });
+
+        ['engine', 'bucket', 'value'].forEach(function (k) {
+          document.getElementById('buy-' + k).addEventListener('click', function () {
+            const cost = getUpgradeCost(k);
+            if (cash < cost) return;
+            cash -= cost;
+            upgrades[k] += 1;
+            audio.upgrade();
+            saveProgress();
+            updateHUD();
+            updateShopUI();
+            showToast('Upgrade ' + k.toUpperCase() + ' Nv.' + upgrades[k] + '!');
+          });
+        });
+
+        document.getElementById('btn-wipe-save').addEventListener('click', function () {
+          localStorage.removeItem(SAVE_KEY);
+          cash = 0;
+          loadsDelivered = 0;
+          fuel = maxFuel;
+          upgrades.engine = 1;
+          upgrades.bucket = 1;
+          upgrades.value = 1;
+          contractState.target = 8;
+          contractState.progress = 0;
+          contractState.reward = 1200;
+          contractState.tier = 1;
+          resetTerrain();
+          updateHUD();
+          updateShopUI();
+          showToast('Progresso reiniciado!');
+        });
+
+        const tuningModal = document.getElementById('tuning-modal');
+        document.getElementById('btn-tuning').addEventListener('click', function () { tuningModal.classList.remove('hidden'); });
+        document.getElementById('btn-close-tuning').addEventListener('click', function () { tuningModal.classList.add('hidden'); });
+
+        const syncMode = function () {
+          document.getElementById('mode-tank').classList.toggle('active', controlMode === 'tank');
+          document.getElementById('mode-ackermann').classList.toggle('active', controlMode === 'ackermann');
+        };
+        document.getElementById('mode-tank').addEventListener('click', function () { controlMode = 'tank'; syncMode(); showToast('Direção: Ágil'); });
+        document.getElementById('mode-ackermann').addEventListener('click', function () { controlMode = 'ackermann'; syncMode(); showToast('Direção: Eixo Dianteiro'); });
+        syncMode();
+
+        document.getElementById('slider-time').addEventListener('input', function (e) { applyTimeOfDay(parseFloat(e.target.value)); });
+        document.getElementById('btn-time-toggle').addEventListener('click', function () {
+          const next = timeOfDay < 0.5 ? 0.62 : (timeOfDay < 0.85 ? 0.92 : 0.34);
+          document.getElementById('slider-time').value = next;
+          applyTimeOfDay(next);
+        });
+
+        document.getElementById('btn-cam-reset').addEventListener('click', function () {
+          firstPersonCam = false;
+          camState.yaw = vehicleState.rotationY + Math.PI;
+          camState.pitch = 0.42;
+          camState.distance = 21;
+          showToast('Câmera resetada!');
+        });
+        document.getElementById('btn-reset-terrain').addEventListener('click', resetTerrain);
+        document.getElementById('btn-refuel-cheat').addEventListener('click', function () { fuel = maxFuel; updateHUD(); showToast('Diesel 100%!'); });
+        document.getElementById('btn-rescue-loader').addEventListener('click', function () {
+          vehicleState.x = -10;
+          vehicleState.z = 6;
+          vehicleState.y = getGroundY(-10, 6, 0);
+          vehicleState.speed = 0;
+          vehicleState.rotationY = Math.PI / 2;
+          showToast('Trator resgatado!');
+        });
+
+        document.getElementById('btn-sound').addEventListener('click', function () {
+          audio.enabled = !audio.enabled;
+          document.getElementById('sound-icon').textContent = audio.enabled ? '🔊' : '🔇';
+        });
+        document.getElementById('btn-cam-mode').addEventListener('click', function () {
+          firstPersonCam = !firstPersonCam;
+          document.getElementById('cam-mode-icon').textContent = firstPersonCam ? '🚜' : '👁️';
+        });
+        document.getElementById('btn-exit-vehicle').addEventListener('click', function () { audio.unlock(); toggleExitVehicle(); });
+
+        window.addEventListener('keydown', function (e) {
+          audio.unlock();
+          if (e.code === 'KeyW' || e.code === 'ArrowUp') input.forward = true;
+          if (e.code === 'KeyS' || e.code === 'ArrowDown') input.backward = true;
+          if (e.code === 'KeyA' || e.code === 'ArrowLeft') input.left = true;
+          if (e.code === 'KeyD' || e.code === 'ArrowRight') input.right = true;
+          if (e.code === 'KeyQ') input.bladeUp = true;
+          if (e.code === 'KeyE') input.bladeDown = true;
+          if (e.code === 'KeyR') input.dumpDirt = true;
+          if (e.code === 'KeyL') input.levelGround = true;
+          if (e.code === 'KeyH') audio.horn();
+          if (e.code === 'Space') { if (isOnFoot) input.jump = true; else input.bladeUp = true; }
+          if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') input.sprint = true;
+          if (e.code === 'KeyF') toggleExitVehicle();
+        });
+        window.addEventListener('keyup', function (e) {
+          if (e.code === 'KeyW' || e.code === 'ArrowUp') input.forward = false;
+          if (e.code === 'KeyS' || e.code === 'ArrowDown') input.backward = false;
+          if (e.code === 'KeyA' || e.code === 'ArrowLeft') input.left = false;
+          if (e.code === 'KeyD' || e.code === 'ArrowRight') input.right = false;
+          if (e.code === 'KeyQ') input.bladeUp = false;
+          if (e.code === 'KeyE') input.bladeDown = false;
+          if (e.code === 'KeyR') input.dumpDirt = false;
+          if (e.code === 'KeyL') input.levelGround = false;
+          if (e.code === 'Space') { input.jump = false; input.bladeUp = false; }
+          if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') input.sprint = false;
+        });
+      }
+
+      function setupCameraOrbit() {
+        const canvas = document.getElementById('renderCanvas');
+        const ptrs = new Map();
+        let prevPinch = null;
+
+        canvas.addEventListener('pointerdown', function (e) {
+          if (e.target !== canvas) return;
+          audio.unlock();
+          try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+          ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          if (ptrs.size === 2) {
+            const arr = Array.from(ptrs.values());
+            prevPinch = Math.hypot(arr[0].x - arr[1].x, arr[0].y - arr[1].y);
+          }
+        });
+
+        canvas.addEventListener('pointermove', function (e) {
+          if (!ptrs.has(e.pointerId)) return;
+          const p = ptrs.get(e.pointerId);
+          const dx = e.clientX - p.x;
+          const dy = e.clientY - p.y;
+          ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+          if (ptrs.size === 1) {
+            camState.yaw += dx * 0.0075;
+            camState.pitch = clamp(camState.pitch + dy * 0.0062, camState.minPitch, camState.maxPitch);
+          } else if (ptrs.size >= 2) {
+            const arr = Array.from(ptrs.values());
+            const d = Math.hypot(arr[0].x - arr[1].x, arr[0].y - arr[1].y);
+            if (prevPinch !== null) {
+              camState.distance = clamp(camState.distance + (prevPinch - d) * 0.06, camState.minDistance, camState.maxDistance);
+            }
+            prevPinch = d;
+          }
+        });
+
+        const end = function (e) {
+          ptrs.delete(e.pointerId);
+          if (ptrs.size < 2) prevPinch = null;
+        };
+        canvas.addEventListener('pointerup', end);
+        canvas.addEventListener('pointercancel', end);
+        canvas.addEventListener('wheel', function (e) {
+          e.preventDefault();
+          camState.distance = clamp(camState.distance + e.deltaY * 0.02, camState.minDistance, camState.maxDistance);
+        }, { passive: false });
+      }
+
+      function init() {
+        try {
+          if (typeof BABYLON === 'undefined') {
+            throw new Error('Babylon.js não carregou. Verifique a conexão com a internet.');
+          }
+          loadProgress();
+          const canvas = document.getElementById('renderCanvas');
+          minimapCanvas = document.getElementById('minimap');
+          minimapCtx = minimapCanvas.getContext('2d');
+
+          engine = new BABYLON.Engine(canvas, true, { preserveDrawingBuffer: false, stencil: false, powerPreference: 'high-performance' });
+          engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, 1.5));
+
+          scene = new BABYLON.Scene(engine);
+          scene.fogMode = BABYLON.Scene.FOGMODE_EXP2;
+          scene.fogDensity = 0.0014;
+
+          camera = new BABYLON.FreeCamera('cam', new BABYLON.Vector3(-25, 14, 18), scene);
+          camera.minZ = 0.2;
+          camera.maxZ = 1900;
+
+          hemiLight = new BABYLON.HemisphericLight('hemi', new BABYLON.Vector3(0, 1, 0), scene);
+          hemiLight.groundColor = new BABYLON.Color3(0.45, 0.31, 0.19);
+
+          dirLight = new BABYLON.DirectionalLight('sun', new BABYLON.Vector3(-0.55, -0.82, -0.45), scene);
+          dirLight.position = new BABYLON.Vector3(50, 80, 45);
+
+          shadowGenerator = new BABYLON.ShadowGenerator(1024, dirLight);
+          shadowGenerator.useBlurExponentialShadowMap = true;
+          shadowGenerator.blurKernel = 12;
+          shadowGenerator.bias = 0.004;
+          shadowGenerator.normalBias = 0.03;
+
+          buildAtmosphericSky();
+          buildTerrain();
+          buildCentralSite();
+          buildProgressiveBuilding();
+          buildFuelStation();
+          buildDumpTruck();
+          buildEnvironmentProps();
+          buildWheelLoader();
+          buildCharacter();
+          spawnDirtPiles(24);
+
+          setupControls();
+          setupCameraOrbit();
+          applyTimeOfDay(timeOfDay);
+          updateHUD();
+          updateShopUI();
+
+          window.addEventListener('resize', function () { engine.resize(); });
+
+          lastTime = performance.now();
+          engine.runRenderLoop(function () {
+            const now = performance.now();
+            const dt = Math.min((now - lastTime) / 1000, 0.05);
+            lastTime = now;
+
+            fpsAccum += dt;
+            fpsFrames += 1;
+            if (fpsAccum >= 0.5) {
+              currentFps = Math.round(fpsFrames / fpsAccum);
+              fpsAccum = 0;
+              fpsFrames = 0;
+            }
+
+            if (isOnFoot) {
+              updateCharacter(dt);
+              audio.update(0, false, false, dt);
+            } else {
+              updateVehicle(dt);
+            }
+
+            terrainNormalTimer -= dt;
+            if (terrainDirty && terrainNormalTimer <= 0) {
+              BABYLON.VertexData.ComputeNormals(terrainPositions, terrainMesh.getIndices(), terrainNormals);
+              terrainMesh.updateVerticesData(BABYLON.VertexBuffer.NormalKind, terrainNormals);
+              terrainDirty = false;
+              terrainNormalTimer = 0.1;
+            }
+
+            for (let i = 0; i < cloudMeshes.length; i++) {
+              const c = cloudMeshes[i];
+              c.position.x += c.metadata.speed * dt;
+              if (c.position.x > 490) c.position.x = -490;
+            }
+
+            updateFuelStation(dt);
+            updateDumpTruck(dt);
+            updateDirtPhysics(dt);
+            updateParticles(dt);
+            updateCamera(dt);
+            updatePromptBadge();
+            updateDiagnosticsHUD();
+            drawMinimap();
+
+            scene.render();
+          });
+        } catch (err) {
+          const box = document.getElementById('webgl-error');
+          const txt = document.getElementById('webgl-error-text');
+          if (txt && err && err.message) txt.textContent = err.message;
+          if (box) box.classList.remove('hidden');
+        }
+      }
+
+      window.addEventListener('DOMContentLoaded', init);
+    })();
+  </script>
+</body>
+</html>
